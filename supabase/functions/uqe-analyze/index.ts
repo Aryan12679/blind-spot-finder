@@ -28,13 +28,19 @@ const DOMAIN_PROMPTS = {
   healthcare: {
     extraction: `Analyze the healthcare scenario.
 
-Extract:
+Extract assumptions and rate each one's confidence level:
 • Clinical assumptions
 • Diagnostic shortcuts
 • Tests treated as definitive
 • Symptoms implicitly ignored
 
-List assumptions explicitly as a JSON array of strings.`,
+For each assumption, determine if it has:
+- "high": Well-supported by evidence in the scenario
+- "medium": Partially supported, some uncertainty
+- "blind": Accepted without question, potentially dangerous
+
+Return a JSON array of objects with "text" and "confidence" properties.
+Example: [{"text": "The test results are accurate", "confidence": "blind"}]`,
     question: `From the extracted assumptions, identify the ONE most critical question that was never asked and could significantly alter clinical reasoning.
 
 The question must challenge a dominant assumption.
@@ -66,13 +72,19 @@ Return a single, impactful sentence starting with "After..." or "Once..."`,
   education: {
     extraction: `Analyze the learning scenario.
 
-Extract:
+Extract assumptions and rate each one's confidence level:
 • Learning assumptions
 • Memorization shortcuts
 • Misunderstood prerequisites
 • Avoidance or overconfidence patterns
 
-List assumptions explicitly as a JSON array of strings.`,
+For each assumption, determine if it has:
+- "high": Well-supported by evidence in the scenario
+- "medium": Partially supported, some uncertainty
+- "blind": Accepted without question, potentially dangerous
+
+Return a JSON array of objects with "text" and "confidence" properties.
+Example: [{"text": "More practice will fix the problem", "confidence": "blind"}]`,
     question: `Identify the most important conceptual question the learner did not ask.
 
 The question must target understanding, not difficulty.
@@ -101,13 +113,19 @@ Return a single, impactful sentence starting with "After..." or "Once..."`,
   agriculture: {
     extraction: `Analyze the agricultural decision.
 
-Extract:
+Extract assumptions and rate each one's confidence level:
 • Traditional beliefs
 • Cause–effect assumptions
 • Ignored environmental constraints
 • Resource allocation assumptions
 
-List assumptions explicitly as a JSON array of strings.`,
+For each assumption, determine if it has:
+- "high": Well-supported by evidence in the scenario
+- "medium": Partially supported, some uncertainty
+- "blind": Accepted without question, potentially dangerous
+
+Return a JSON array of objects with "text" and "confidence" properties.
+Example: [{"text": "The soil pH is suitable", "confidence": "medium"}]`,
     question: `Identify the ONE most critical question the farmer or advisor failed to ask.
 
 The question must challenge the assumed cause of the problem.
@@ -201,32 +219,52 @@ serve(async (req) => {
       { role: "user", content: `${domainPrompts.extraction}\n\nScenario:\n${input}` },
     ]);
     
+    // Parse assumptions with confidence levels
+    interface AssumptionWithConfidence {
+      text: string;
+      confidence: "high" | "medium" | "blind";
+    }
+    
+    let assumptionsWithConfidence: AssumptionWithConfidence[] = [];
     let assumptions: string[] = [];
+    
     try {
-      // Try to parse JSON array from response
       const jsonMatch = assumptionsRaw.match(/\[[\s\S]*\]/);
       if (jsonMatch) {
-        assumptions = JSON.parse(jsonMatch[0]);
+        const parsed = JSON.parse(jsonMatch[0]);
+        // Check if new format with confidence
+        if (parsed[0] && typeof parsed[0] === 'object' && 'text' in parsed[0]) {
+          assumptionsWithConfidence = parsed.map((a: any) => ({
+            text: a.text || String(a),
+            confidence: ['high', 'medium', 'blind'].includes(a.confidence) ? a.confidence : 'medium'
+          }));
+          assumptions = assumptionsWithConfidence.map(a => a.text);
+        } else {
+          // Old format - just strings
+          assumptions = parsed;
+          assumptionsWithConfidence = assumptions.map(text => ({ text, confidence: 'medium' as const }));
+        }
       } else {
-        // Fallback: split by newlines/bullets
         assumptions = assumptionsRaw
           .split(/[\n•\-\d.]+/)
           .map((s: string) => s.trim())
           .filter((s: string) => s.length > 10);
+        assumptionsWithConfidence = assumptions.map(text => ({ text, confidence: 'medium' as const }));
       }
     } catch {
       assumptions = assumptionsRaw
         .split(/[\n•\-]+/)
         .map((s: string) => s.trim())
         .filter((s: string) => s.length > 10);
+      assumptionsWithConfidence = assumptions.map(text => ({ text, confidence: 'medium' as const }));
     }
-    console.log(`[UQE] Extracted ${assumptions.length} assumptions`);
+    console.log(`[UQE] Extracted ${assumptions.length} assumptions with confidence levels`);
 
     // Step 2: Generate the unanswered question with key assumption index
     console.log("[UQE] Step 2: Generating unanswered question...");
     const questionResponse = await callAI([
       { role: "system", content: SYSTEM_PROMPT },
-      { role: "user", content: `Original scenario:\n${input}\n\nExtracted assumptions:\n${assumptions.map((a, i) => `${i}. ${a}`).join("\n")}\n\n${domainPrompts.question}` },
+      { role: "user", content: `Original scenario:\n${input}\n\nExtracted assumptions:\n${assumptionsWithConfidence.map((a, i) => `${i}. [${a.confidence.toUpperCase()}] ${a.text}`).join("\n")}\n\n${domainPrompts.question}` },
     ]);
     
     let question = "";
@@ -301,7 +339,7 @@ Be concise and direct.` },
     console.log("[UQE] Point of no return generated");
 
     const result = {
-      assumptions,
+      assumptions: assumptionsWithConfidence,
       question: question.replace(/^["']|["']$/g, '').trim(),
       keyAssumptionIndex,
       whyItMatters: whyItMatters.trim(),

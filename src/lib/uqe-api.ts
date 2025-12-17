@@ -1,7 +1,14 @@
 import { supabase } from "@/integrations/supabase/client";
 
+export type ConfidenceLevel = "high" | "medium" | "blind";
+
+export interface Assumption {
+  text: string;
+  confidence: ConfidenceLevel;
+}
+
 export interface UQEResult {
-  assumptions: string[];
+  assumptions: Assumption[];
   question: string;
   keyAssumptionIndex: number;
   whyItMatters: string;

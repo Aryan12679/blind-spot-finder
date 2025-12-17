@@ -1,8 +1,10 @@
 import { motion } from "framer-motion";
 import { Link2, CircleDot } from "lucide-react";
+import { ConfidenceBadge } from "./ConfidenceMeter";
+import type { Assumption } from "@/lib/uqe-api";
 
 interface AssumptionTracebackProps {
-  assumptions: string[];
+  assumptions: Assumption[];
   keyAssumptionIndex: number;
   question: string;
 }
@@ -12,9 +14,7 @@ export const AssumptionTraceback = ({
   keyAssumptionIndex, 
   question 
 }: AssumptionTracebackProps) => {
-  const keyAssumption = assumptions[keyAssumptionIndex] || assumptions[0];
-  
-  // Show up to 3 assumptions with the key one highlighted
+  // Show up to 4 assumptions with the key one highlighted
   const displayAssumptions = assumptions.slice(0, 4);
   
   return (
@@ -47,7 +47,7 @@ export const AssumptionTraceback = ({
               >
                 {/* Connection line to next */}
                 {index < displayAssumptions.length - 1 && (
-                  <div className="absolute left-[7px] top-6 w-[2px] h-6 bg-gradient-to-b from-border to-transparent" />
+                  <div className="absolute left-[7px] top-6 w-[2px] h-8 bg-gradient-to-b from-border to-transparent" />
                 )}
                 
                 <div className={`flex items-start gap-3 ${isKey ? 'relative' : ''}`}>
@@ -73,19 +73,28 @@ export const AssumptionTraceback = ({
                     )}
                   </div>
                   
-                  {/* Assumption text */}
-                  <p className={`text-sm leading-relaxed ${
-                    isKey 
-                      ? 'text-foreground font-medium' 
-                      : 'text-muted-foreground'
-                  }`}>
-                    {assumption}
-                    {isKey && (
-                      <span className="ml-2 text-xs text-primary font-normal">
-                        ← unexamined
-                      </span>
-                    )}
-                  </p>
+                  {/* Assumption text with confidence */}
+                  <div className="flex-1">
+                    <div className="flex items-start gap-2 flex-wrap">
+                      <p className={`text-sm leading-relaxed ${
+                        isKey 
+                          ? 'text-foreground font-medium' 
+                          : 'text-muted-foreground'
+                      }`}>
+                        {assumption.text}
+                      </p>
+                      {isKey && (
+                        <span className="text-xs text-primary font-normal whitespace-nowrap">
+                          ← unexamined
+                        </span>
+                      )}
+                    </div>
+                    
+                    {/* Confidence indicator */}
+                    <div className="mt-1.5">
+                      <ConfidenceBadge confidence={assumption.confidence} />
+                    </div>
+                  </div>
                 </div>
               </motion.div>
             );

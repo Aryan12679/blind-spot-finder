@@ -1,13 +1,15 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { useEffect, useState } from "react";
+import { ConfidenceBadge } from "./ConfidenceMeter";
+import type { Assumption } from "@/lib/uqe-api";
 
 interface ThinkingAnimationProps {
   stage: "extracting" | "compressing" | "silence" | "complete";
-  assumptions?: string[];
+  assumptions?: Assumption[];
 }
 
 export const ThinkingAnimation = ({ stage, assumptions = [] }: ThinkingAnimationProps) => {
-  const [activeAssumptions, setActiveAssumptions] = useState<string[]>([]);
+  const [activeAssumptions, setActiveAssumptions] = useState<Assumption[]>([]);
 
   useEffect(() => {
     if (stage === "extracting" && assumptions.length > 0) {
@@ -66,9 +68,16 @@ export const ThinkingAnimation = ({ stage, assumptions = [] }: ThinkingAnimation
             const x = Math.cos(angle) * radius;
             const y = Math.sin(angle) * radius;
 
+            // Color based on confidence
+            const confidenceColor = {
+              high: "bg-emerald-500/60",
+              medium: "bg-amber-500/60",
+              blind: "bg-red-500/60",
+            }[assumption.confidence];
+
             return (
               <motion.div
-                key={assumption}
+                key={assumption.text}
                 initial={{ opacity: 0, scale: 0, x: 0, y: 0 }}
                 animate={{
                   opacity: 1,
@@ -80,7 +89,7 @@ export const ThinkingAnimation = ({ stage, assumptions = [] }: ThinkingAnimation
                 transition={{ duration: 0.6, ease: [0.4, 0, 0.2, 1] }}
                 className="absolute"
               >
-                <div className="w-3 h-3 rounded-full bg-primary/60 animate-pulse-glow" />
+                <div className={`w-3 h-3 rounded-full ${confidenceColor} animate-pulse-glow`} />
               </motion.div>
             );
           })}
@@ -143,6 +152,29 @@ export const ThinkingAnimation = ({ stage, assumptions = [] }: ThinkingAnimation
           </motion.p>
         )}
       </AnimatePresence>
+
+      {/* Confidence Legend - shown during extraction */}
+      {stage === "extracting" && activeAssumptions.length > 0 && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 1 }}
+          className="absolute bottom-0 flex items-center gap-4 text-xs text-muted-foreground"
+        >
+          <div className="flex items-center gap-1.5">
+            <div className="w-2 h-2 rounded-full bg-emerald-500/60" />
+            <span>High</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <div className="w-2 h-2 rounded-full bg-amber-500/60" />
+            <span>Medium</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <div className="w-2 h-2 rounded-full bg-red-500/60" />
+            <span>Blind</span>
+          </div>
+        </motion.div>
+      )}
     </div>
   );
 };

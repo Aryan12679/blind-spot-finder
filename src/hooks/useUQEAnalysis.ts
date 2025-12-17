@@ -1,11 +1,11 @@
 import { useState, useCallback } from "react";
-import { analyzeWithUQE, UQEResult, Domain } from "@/lib/uqe-api";
+import { analyzeWithUQE, UQEResult, Domain, Assumption } from "@/lib/uqe-api";
 
 type Stage = "input" | "extracting" | "compressing" | "silence" | "question" | "matters" | "risk" | "reframe" | "complete" | "error";
 
 interface UseUQEAnalysisResult {
   stage: Stage;
-  assumptions: string[];
+  assumptions: Assumption[];
   result: UQEResult | null;
   error: string | null;
   analyze: (input: string, domain: Domain) => Promise<void>;
@@ -14,7 +14,7 @@ interface UseUQEAnalysisResult {
 
 export function useUQEAnalysis(): UseUQEAnalysisResult {
   const [stage, setStage] = useState<Stage>("input");
-  const [assumptions, setAssumptions] = useState<string[]>([]);
+  const [assumptions, setAssumptions] = useState<Assumption[]>([]);
   const [result, setResult] = useState<UQEResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
