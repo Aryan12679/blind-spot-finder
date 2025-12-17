@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import { AlertCircle, AlertTriangle, RefreshCw, Lightbulb, Clock } from "lucide-react";
 import { AssumptionTraceback } from "./AssumptionTraceback";
+import type { Assumption } from "@/lib/uqe-api";
 
 interface RevelationData {
   question: string;
@@ -9,7 +10,7 @@ interface RevelationData {
   reframedThinking: string;
   pointOfNoReturn: string;
   criticalityScore: number;
-  assumptions: string[];
+  assumptions: Assumption[];
   keyAssumptionIndex: number;
 }
 
