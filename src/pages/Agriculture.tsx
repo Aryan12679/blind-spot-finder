@@ -1,53 +1,40 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Send } from "lucide-react";
+import { ArrowLeft, Send, AlertCircle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { ThinkingAnimation } from "@/components/ThinkingAnimation";
 import { RevelationCards } from "@/components/RevelationCards";
-
-type Stage = "input" | "extracting" | "compressing" | "silence" | "question" | "matters" | "risk" | "reframe" | "complete";
-
-const mockAssumptions = [
-  "Current irrigation is adequate",
-  "Soil conditions match previous years",
-  "Weather patterns remain predictable",
-  "Traditional methods proven effective",
-  "Visible symptoms indicate root cause",
-];
-
-const mockRevelation = {
-  question: "What soil or environmental factor has changed since last season that could explain current symptoms but would not be visible through surface observation?",
-  whyItMatters: "Treating symptoms rather than underlying causes leads to repeated interventions that address effects while the true problem compounds. What appears to be a pest or disease issue may originate in soil chemistry, water quality, or microbial balance.",
-  riskIfIgnored: "Without identifying the root cause, interventions will provide temporary relief while long-term soil health, yield potential, and resource efficiency decline. Each season of treating symptoms rather than causes accelerates degradation.",
-  reframedThinking: "Before applying treatments based on visible symptoms, determine what subsurface or environmental data would reveal whether the current approach addresses cause or merely effect.",
-  criticalityScore: 5,
-};
+import { useUQEAnalysis } from "@/hooks/useUQEAnalysis";
+import { useToast } from "@/hooks/use-toast";
 
 const Agriculture = () => {
   const navigate = useNavigate();
+  const { toast } = useToast();
   const [input, setInput] = useState("");
-  const [stage, setStage] = useState<Stage>("input");
   const [isPulsing, setIsPulsing] = useState(true);
+  const { stage, assumptions, result, error, analyze, reset } = useUQEAnalysis();
 
   useEffect(() => {
     setIsPulsing(input.length === 0);
   }, [input]);
 
+  useEffect(() => {
+    if (error) {
+      toast({
+        variant: "destructive",
+        title: "Analysis Failed",
+        description: error,
+      });
+    }
+  }, [error, toast]);
+
   const handleSubmit = () => {
     if (!input.trim()) return;
-
-    setStage("extracting");
-    setTimeout(() => setStage("compressing"), 3500);
-    setTimeout(() => setStage("silence"), 5500);
-    setTimeout(() => setStage("question"), 7000);
-    setTimeout(() => setStage("matters"), 9500);
-    setTimeout(() => setStage("risk"), 11500);
-    setTimeout(() => setStage("reframe"), 13500);
-    setTimeout(() => setStage("complete"), 15500);
+    analyze(input, "agriculture");
   };
 
   const handleReset = () => {
-    setStage("input");
+    reset();
     setInput("");
     setIsPulsing(true);
   };
@@ -76,7 +63,7 @@ const Agriculture = () => {
 
       {/* Main Content */}
       <main className="flex-1 flex">
-        {stage === "input" ? (
+        {stage === "input" || stage === "error" ? (
           <div className="flex-1 flex items-center justify-center px-6 py-12">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
@@ -91,6 +78,20 @@ const Agriculture = () => {
                   Describe the farming decision, problem, or planned action.
                 </p>
               </div>
+
+              {stage === "error" && error && (
+                <motion.div
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="mb-6 p-4 bg-destructive/10 border border-destructive/30 rounded-lg flex items-start gap-3"
+                >
+                  <AlertCircle className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-sm text-destructive font-medium">Analysis failed</p>
+                    <p className="text-sm text-muted-foreground mt-1">{error}</p>
+                  </div>
+                </motion.div>
+              )}
 
               <div className="relative">
                 <motion.div
@@ -133,12 +134,12 @@ const Agriculture = () => {
                 >
                   <ThinkingAnimation
                     stage={stage as "extracting" | "compressing" | "silence" | "complete"}
-                    assumptions={mockAssumptions}
+                    assumptions={assumptions}
                   />
                 </motion.div>
               )}
 
-              {showRevelation && (
+              {showRevelation && result && (
                 <motion.div
                   key="revelation"
                   initial={{ opacity: 0 }}
@@ -147,7 +148,7 @@ const Agriculture = () => {
                   className="w-full max-w-3xl"
                 >
                   <RevelationCards
-                    data={mockRevelation}
+                    data={result}
                     stage={stage as "question" | "matters" | "risk" | "reframe" | "complete"}
                   />
 

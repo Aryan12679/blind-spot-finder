@@ -1,53 +1,40 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Send } from "lucide-react";
+import { ArrowLeft, Send, AlertCircle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { ThinkingAnimation } from "@/components/ThinkingAnimation";
 import { RevelationCards } from "@/components/RevelationCards";
-
-type Stage = "input" | "extracting" | "compressing" | "silence" | "question" | "matters" | "risk" | "reframe" | "complete";
-
-const mockAssumptions = [
-  "Student understands prerequisite concepts",
-  "Memorization equals understanding",
-  "Practice alone leads to mastery",
-  "Correct answers indicate comprehension",
-  "Time spent equals learning achieved",
-];
-
-const mockRevelation = {
-  question: "What foundational concept does the student assume they understand but have never been required to explain or apply in a novel context?",
-  whyItMatters: "Surface-level familiarity with terminology often masks deep conceptual gaps. Without identifying these gaps, practice reinforces incorrect mental models rather than building genuine understanding.",
-  riskIfIgnored: "The learner will develop fragile knowledge that fails under variation. They may pass assessments that reward recognition over application, only to struggle when the same concepts appear in different forms or when building upon them in advanced coursework.",
-  reframedThinking: "Before increasing practice volume, identify which underlying concept the student should be able to teach to someone else. If they cannot articulate it clearly, that gap must be addressed first.",
-  criticalityScore: 4,
-};
+import { useUQEAnalysis } from "@/hooks/useUQEAnalysis";
+import { useToast } from "@/hooks/use-toast";
 
 const Education = () => {
   const navigate = useNavigate();
+  const { toast } = useToast();
   const [input, setInput] = useState("");
-  const [stage, setStage] = useState<Stage>("input");
   const [isPulsing, setIsPulsing] = useState(true);
+  const { stage, assumptions, result, error, analyze, reset } = useUQEAnalysis();
 
   useEffect(() => {
     setIsPulsing(input.length === 0);
   }, [input]);
 
+  useEffect(() => {
+    if (error) {
+      toast({
+        variant: "destructive",
+        title: "Analysis Failed",
+        description: error,
+      });
+    }
+  }, [error, toast]);
+
   const handleSubmit = () => {
     if (!input.trim()) return;
-
-    setStage("extracting");
-    setTimeout(() => setStage("compressing"), 3500);
-    setTimeout(() => setStage("silence"), 5500);
-    setTimeout(() => setStage("question"), 7000);
-    setTimeout(() => setStage("matters"), 9500);
-    setTimeout(() => setStage("risk"), 11500);
-    setTimeout(() => setStage("reframe"), 13500);
-    setTimeout(() => setStage("complete"), 15500);
+    analyze(input, "education");
   };
 
   const handleReset = () => {
-    setStage("input");
+    reset();
     setInput("");
     setIsPulsing(true);
   };
@@ -76,7 +63,7 @@ const Education = () => {
 
       {/* Main Content */}
       <main className="flex-1 flex">
-        {stage === "input" ? (
+        {stage === "input" || stage === "error" ? (
           <div className="flex-1 flex items-center justify-center px-6 py-12">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
@@ -91,6 +78,20 @@ const Education = () => {
                   Describe the learning scenario, struggle, or current approach.
                 </p>
               </div>
+
+              {stage === "error" && error && (
+                <motion.div
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="mb-6 p-4 bg-destructive/10 border border-destructive/30 rounded-lg flex items-start gap-3"
+                >
+                  <AlertCircle className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-sm text-destructive font-medium">Analysis failed</p>
+                    <p className="text-sm text-muted-foreground mt-1">{error}</p>
+                  </div>
+                </motion.div>
+              )}
 
               <div className="relative">
                 <motion.div
@@ -133,12 +134,12 @@ const Education = () => {
                 >
                   <ThinkingAnimation
                     stage={stage as "extracting" | "compressing" | "silence" | "complete"}
-                    assumptions={mockAssumptions}
+                    assumptions={assumptions}
                   />
                 </motion.div>
               )}
 
-              {showRevelation && (
+              {showRevelation && result && (
                 <motion.div
                   key="revelation"
                   initial={{ opacity: 0 }}
@@ -147,7 +148,7 @@ const Education = () => {
                   className="w-full max-w-3xl"
                 >
                   <RevelationCards
-                    data={mockRevelation}
+                    data={result}
                     stage={stage as "question" | "matters" | "risk" | "reframe" | "complete"}
                   />
 

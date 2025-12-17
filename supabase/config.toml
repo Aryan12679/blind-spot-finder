@@ -1,1 +1,4 @@
 project_id = "mmipeeuzcwbiwgzslcjr"
+
+[functions.uqe-analyze]
+verify_jwt = false

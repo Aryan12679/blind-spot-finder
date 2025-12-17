@@ -1,0 +1,272 @@
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+};
+
+const SYSTEM_PROMPT = `You are UQE (Unanswered Question Engine).
+
+Your role is to detect critical blind spots in human reasoning.
+
+You must:
+• Extract hidden assumptions from user input
+• Identify which assumption was never questioned
+• Generate the single most critical unanswered question
+• Explain why this question matters
+• Explain the risk of ignoring it
+• Reframe the user's thinking safely
+
+You must NEVER:
+• Provide instructions, advice, or commands
+• Replace professional judgment
+• Diagnose, prescribe, or recommend actions
+
+Your output must be structured, calm, neutral, and precise.`;
+
+const DOMAIN_PROMPTS = {
+  healthcare: {
+    extraction: `Analyze the healthcare scenario.
+
+Extract:
+• Clinical assumptions
+• Diagnostic shortcuts
+• Tests treated as definitive
+• Symptoms implicitly ignored
+
+List assumptions explicitly as a JSON array of strings.`,
+    question: `From the extracted assumptions, identify the ONE most critical question that was never asked and could significantly alter clinical reasoning.
+
+The question must challenge a dominant assumption.
+Do NOT suggest diagnosis or treatment.
+
+Return the question as a single string.`,
+    risk: `Explain why ignoring this question is risky.
+
+Include:
+• Likely failure mode
+• How reasoning becomes constrained
+• Potential harm pathways
+
+Avoid medical advice. Return as a concise paragraph.`,
+    reframe: `Reframe the clinician's thinking by indicating what kind of information would reduce uncertainty, without directing any action.
+
+Return as a single paragraph.`,
+  },
+  education: {
+    extraction: `Analyze the learning scenario.
+
+Extract:
+• Learning assumptions
+• Memorization shortcuts
+• Misunderstood prerequisites
+• Avoidance or overconfidence patterns
+
+List assumptions explicitly as a JSON array of strings.`,
+    question: `Identify the most important conceptual question the learner did not ask.
+
+The question must target understanding, not difficulty.
+
+Return the question as a single string.`,
+    risk: `Explain how ignoring this question leads to:
+• Fragile understanding
+• Poor transfer of knowledge
+• Failure under variation
+
+Return as a concise paragraph.`,
+    reframe: `Reframe the topic by identifying what understanding must come before practice.
+
+Return as a single paragraph.`,
+  },
+  agriculture: {
+    extraction: `Analyze the agricultural decision.
+
+Extract:
+• Traditional beliefs
+• Cause–effect assumptions
+• Ignored environmental constraints
+• Resource allocation assumptions
+
+List assumptions explicitly as a JSON array of strings.`,
+    question: `Identify the ONE most critical question the farmer or advisor failed to ask.
+
+The question must challenge the assumed cause of the problem.
+
+Return the question as a single string.`,
+    risk: `Explain what loss, inefficiency, or long-term damage may occur if this question is ignored.
+
+Return as a concise paragraph.`,
+    reframe: `Reframe the decision by indicating what factor should be examined before action.
+
+Return as a single paragraph.`,
+  },
+};
+
+async function callAI(messages: any[], model = "google/gemini-2.5-flash") {
+  const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+  if (!LOVABLE_API_KEY) {
+    throw new Error("LOVABLE_API_KEY is not configured");
+  }
+
+  const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${LOVABLE_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model,
+      messages,
+      temperature: 0.3,
+    }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error("AI Gateway error:", response.status, errorText);
+    
+    if (response.status === 429) {
+      throw new Error("Rate limit exceeded. Please try again in a moment.");
+    }
+    if (response.status === 402) {
+      throw new Error("Usage limit reached. Please add credits to continue.");
+    }
+    throw new Error(`AI request failed: ${response.status}`);
+  }
+
+  const data = await response.json();
+  return data.choices[0].message.content;
+}
+
+serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    const { input, domain } = await req.json();
+
+    if (!input || !domain) {
+      return new Response(
+        JSON.stringify({ error: "Missing input or domain" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const domainPrompts = DOMAIN_PROMPTS[domain as keyof typeof DOMAIN_PROMPTS];
+    if (!domainPrompts) {
+      return new Response(
+        JSON.stringify({ error: "Invalid domain" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    console.log(`[UQE] Starting analysis for domain: ${domain}`);
+    console.log(`[UQE] Input length: ${input.length} characters`);
+
+    // Step 1: Extract assumptions
+    console.log("[UQE] Step 1: Extracting assumptions...");
+    const assumptionsRaw = await callAI([
+      { role: "system", content: SYSTEM_PROMPT },
+      { role: "user", content: `${domainPrompts.extraction}\n\nScenario:\n${input}` },
+    ]);
+    
+    let assumptions: string[] = [];
+    try {
+      // Try to parse JSON array from response
+      const jsonMatch = assumptionsRaw.match(/\[[\s\S]*\]/);
+      if (jsonMatch) {
+        assumptions = JSON.parse(jsonMatch[0]);
+      } else {
+        // Fallback: split by newlines/bullets
+        assumptions = assumptionsRaw
+          .split(/[\n•\-\d.]+/)
+          .map((s: string) => s.trim())
+          .filter((s: string) => s.length > 10);
+      }
+    } catch {
+      assumptions = assumptionsRaw
+        .split(/[\n•\-]+/)
+        .map((s: string) => s.trim())
+        .filter((s: string) => s.length > 10);
+    }
+    console.log(`[UQE] Extracted ${assumptions.length} assumptions`);
+
+    // Step 2: Generate the unanswered question
+    console.log("[UQE] Step 2: Generating unanswered question...");
+    const question = await callAI([
+      { role: "system", content: SYSTEM_PROMPT },
+      { role: "user", content: `Original scenario:\n${input}\n\nExtracted assumptions:\n${assumptions.join("\n")}\n\n${domainPrompts.question}` },
+    ]);
+    console.log("[UQE] Question generated");
+
+    // Step 3: Analyze risk
+    console.log("[UQE] Step 3: Analyzing risk...");
+    const riskIfIgnored = await callAI([
+      { role: "system", content: SYSTEM_PROMPT },
+      { role: "user", content: `Original scenario:\n${input}\n\nUnanswered question:\n${question}\n\n${domainPrompts.risk}` },
+    ]);
+    console.log("[UQE] Risk analysis complete");
+
+    // Step 4: Reframe thinking
+    console.log("[UQE] Step 4: Reframing thinking...");
+    const reframedThinking = await callAI([
+      { role: "system", content: SYSTEM_PROMPT },
+      { role: "user", content: `Original scenario:\n${input}\n\nUnanswered question:\n${question}\n\nRisk if ignored:\n${riskIfIgnored}\n\n${domainPrompts.reframe}` },
+    ]);
+    console.log("[UQE] Reframing complete");
+
+    // Step 5: Calculate criticality score
+    console.log("[UQE] Step 5: Calculating criticality...");
+    const criticalityResponse = await callAI([
+      { role: "system", content: SYSTEM_PROMPT },
+      { role: "user", content: `Based on this unanswered question and its implications, assign a criticality score from 1 to 5 where:
+1 = Minor impact if ignored
+2 = Moderate impact
+3 = Significant impact
+4 = Severe impact
+5 = Critical impact
+
+Question: ${question}
+Risk: ${riskIfIgnored}
+
+Respond with ONLY a single digit (1-5).` },
+    ]);
+    
+    const criticalityScore = Math.min(5, Math.max(1, parseInt(criticalityResponse.trim()) || 4));
+    console.log(`[UQE] Criticality score: ${criticalityScore}`);
+
+    // Step 6: Generate why it matters (concise)
+    const whyItMatters = await callAI([
+      { role: "system", content: SYSTEM_PROMPT },
+      { role: "user", content: `In 1-2 sentences, explain why this unanswered question matters for the decision at hand.
+
+Question: ${question}
+
+Be concise and direct.` },
+    ]);
+
+    const result = {
+      assumptions,
+      question: question.replace(/^["']|["']$/g, '').trim(),
+      whyItMatters: whyItMatters.trim(),
+      riskIfIgnored: riskIfIgnored.trim(),
+      reframedThinking: reframedThinking.trim(),
+      criticalityScore,
+    };
+
+    console.log("[UQE] Analysis complete, sending response");
+
+    return new Response(JSON.stringify(result), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  } catch (error) {
+    console.error("[UQE] Error:", error);
+    return new Response(
+      JSON.stringify({ 
+        error: error instanceof Error ? error.message : "Analysis failed" 
+      }),
+      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  }
+});
