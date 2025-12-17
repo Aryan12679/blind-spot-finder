@@ -1,12 +1,16 @@
 import { motion } from "framer-motion";
-import { AlertCircle, AlertTriangle, RefreshCw, Lightbulb } from "lucide-react";
+import { AlertCircle, AlertTriangle, RefreshCw, Lightbulb, Clock } from "lucide-react";
+import { AssumptionTraceback } from "./AssumptionTraceback";
 
 interface RevelationData {
   question: string;
   whyItMatters: string;
   riskIfIgnored: string;
   reframedThinking: string;
+  pointOfNoReturn: string;
   criticalityScore: number;
+  assumptions: string[];
+  keyAssumptionIndex: number;
 }
 
 interface RevelationCardsProps {
@@ -18,6 +22,7 @@ export const RevelationCards = ({ data, stage }: RevelationCardsProps) => {
   const showMatters = stage === "matters" || stage === "risk" || stage === "reframe" || stage === "complete";
   const showRisk = stage === "risk" || stage === "reframe" || stage === "complete";
   const showReframe = stage === "reframe" || stage === "complete";
+  const showTraceback = stage === "complete";
 
   return (
     <div className="space-y-8 max-w-2xl mx-auto">
@@ -85,7 +90,7 @@ export const RevelationCards = ({ data, stage }: RevelationCardsProps) => {
         </motion.div>
       )}
 
-      {/* Risk If Ignored */}
+      {/* Risk If Ignored + Point of No Return */}
       {showRisk && (
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -97,13 +102,35 @@ export const RevelationCards = ({ data, stage }: RevelationCardsProps) => {
             <div className="p-2 rounded-lg bg-warning/10">
               <AlertTriangle className="w-5 h-5 text-warning" />
             </div>
-            <div>
+            <div className="flex-1">
               <p className="text-xs uppercase tracking-widest text-warning/70 mb-2">
                 Risk If Ignored
               </p>
               <p className="text-muted-foreground leading-relaxed">
                 {data.riskIfIgnored}
               </p>
+              
+              {/* Point of No Return */}
+              {data.pointOfNoReturn && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  transition={{ duration: 0.5, delay: 0.3 }}
+                  className="mt-4 pt-4 border-t border-warning/10"
+                >
+                  <div className="flex items-start gap-2">
+                    <Clock className="w-4 h-4 text-warning/70 mt-0.5 flex-shrink-0" />
+                    <div>
+                      <p className="text-xs uppercase tracking-widest text-warning/50 mb-1">
+                        Point of No Return
+                      </p>
+                      <p className="text-sm text-warning/90 font-medium italic">
+                        {data.pointOfNoReturn}
+                      </p>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
             </div>
           </div>
         </motion.div>
@@ -134,6 +161,15 @@ export const RevelationCards = ({ data, stage }: RevelationCardsProps) => {
             </div>
           </div>
         </motion.div>
+      )}
+
+      {/* Assumption Traceback - shown last at complete stage */}
+      {showTraceback && data.assumptions && data.assumptions.length > 0 && (
+        <AssumptionTraceback
+          assumptions={data.assumptions}
+          keyAssumptionIndex={data.keyAssumptionIndex}
+          question={data.question}
+        />
       )}
     </div>
   );

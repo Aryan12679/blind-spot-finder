@@ -3,9 +3,11 @@ import { supabase } from "@/integrations/supabase/client";
 export interface UQEResult {
   assumptions: string[];
   question: string;
+  keyAssumptionIndex: number;
   whyItMatters: string;
   riskIfIgnored: string;
   reframedThinking: string;
+  pointOfNoReturn: string;
   criticalityScore: number;
 }
 

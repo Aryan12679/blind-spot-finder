@@ -37,12 +37,14 @@ export function useUQEAnalysis(): UseUQEAnalysisResult {
       await delay(1500);
       setStage("compressing");
       
-      // Silence stage
+      // Silence stage - TRUE SILENCE: 2 seconds of nothing
       await delay(1500);
       setStage("silence");
       
+      // Hold silence for 2 full seconds - this is intentional
+      await delay(2000);
+      
       // Revelation stages
-      await delay(1200);
       setResult(analysisResult);
       setStage("question");
       
