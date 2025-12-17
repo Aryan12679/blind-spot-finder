@@ -22,6 +22,7 @@ export const ThinkingAnimation = ({ stage, assumptions = [] }: ThinkingAnimation
         setActiveAssumptions((prev) => prev.slice(0, Math.min(4, prev.length)));
       }, 500);
     } else if (stage === "silence") {
+      // Fade everything out for true silence
       setTimeout(() => {
         setActiveAssumptions([]);
       }, 300);
@@ -34,6 +35,25 @@ export const ThinkingAnimation = ({ stage, assumptions = [] }: ThinkingAnimation
     silence: "",
     complete: "",
   };
+
+  // During silence stage, render almost nothing - just empty space
+  if (stage === "silence") {
+    return (
+      <motion.div 
+        className="relative w-full h-80 flex flex-col items-center justify-center"
+        initial={{ opacity: 1 }}
+        animate={{ opacity: 1 }}
+      >
+        {/* Intentional silence - minimal visual presence */}
+        <motion.div
+          initial={{ opacity: 0.3 }}
+          animate={{ opacity: 0.05 }}
+          transition={{ duration: 0.8, ease: "easeOut" }}
+          className="absolute w-24 h-24 rounded-full bg-primary/10"
+        />
+      </motion.div>
+    );
+  }
 
   return (
     <div className="relative w-full h-80 flex flex-col items-center justify-center">
@@ -51,7 +71,7 @@ export const ThinkingAnimation = ({ stage, assumptions = [] }: ThinkingAnimation
                 key={assumption}
                 initial={{ opacity: 0, scale: 0, x: 0, y: 0 }}
                 animate={{
-                  opacity: stage === "silence" ? 0 : 1,
+                  opacity: 1,
                   scale: stage === "compressing" ? 0.8 : 1,
                   x,
                   y,
@@ -80,7 +100,7 @@ export const ThinkingAnimation = ({ stage, assumptions = [] }: ThinkingAnimation
                 <motion.line
                   key={`line-${i}`}
                   initial={{ opacity: 0 }}
-                  animate={{ opacity: stage === "silence" ? 0 : 0.3 }}
+                  animate={{ opacity: 0.3 }}
                   x1={centerX + Math.cos(angle1) * radius}
                   y1={centerY + Math.sin(angle1) * radius}
                   x2={centerX + Math.cos(angle2) * radius}

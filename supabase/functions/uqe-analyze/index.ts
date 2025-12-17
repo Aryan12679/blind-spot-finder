@@ -40,7 +40,9 @@ List assumptions explicitly as a JSON array of strings.`,
 The question must challenge a dominant assumption.
 Do NOT suggest diagnosis or treatment.
 
-Return the question as a single string.`,
+Return a JSON object with:
+- "question": the unanswered question as a string
+- "keyAssumptionIndex": the index (0-based) of the assumption this question most directly challenges`,
     risk: `Explain why ignoring this question is risky.
 
 Include:
@@ -52,6 +54,14 @@ Avoid medical advice. Return as a concise paragraph.`,
     reframe: `Reframe the clinician's thinking by indicating what kind of information would reduce uncertainty, without directing any action.
 
 Return as a single paragraph.`,
+    pointOfNoReturn: `Identify the specific moment or condition after which correcting this oversight becomes exponentially harder.
+
+Focus on:
+• Irreversible actions (treatments started, resources committed)
+• Information that becomes unavailable
+• Cascading decisions that lock in the path
+
+Return a single, impactful sentence starting with "After..." or "Once..."`,
   },
   education: {
     extraction: `Analyze the learning scenario.
@@ -67,7 +77,9 @@ List assumptions explicitly as a JSON array of strings.`,
 
 The question must target understanding, not difficulty.
 
-Return the question as a single string.`,
+Return a JSON object with:
+- "question": the unanswered question as a string
+- "keyAssumptionIndex": the index (0-based) of the assumption this question most directly challenges`,
     risk: `Explain how ignoring this question leads to:
 • Fragile understanding
 • Poor transfer of knowledge
@@ -77,6 +89,14 @@ Return as a concise paragraph.`,
     reframe: `Reframe the topic by identifying what understanding must come before practice.
 
 Return as a single paragraph.`,
+    pointOfNoReturn: `Identify the specific moment or condition after which correcting this learning gap becomes exponentially harder.
+
+Focus on:
+• Concepts built on top of this gap
+• Assessment moments that cement wrong understanding
+• Habits that become ingrained
+
+Return a single, impactful sentence starting with "After..." or "Once..."`,
   },
   agriculture: {
     extraction: `Analyze the agricultural decision.
@@ -92,13 +112,23 @@ List assumptions explicitly as a JSON array of strings.`,
 
 The question must challenge the assumed cause of the problem.
 
-Return the question as a single string.`,
+Return a JSON object with:
+- "question": the unanswered question as a string
+- "keyAssumptionIndex": the index (0-based) of the assumption this question most directly challenges`,
     risk: `Explain what loss, inefficiency, or long-term damage may occur if this question is ignored.
 
 Return as a concise paragraph.`,
     reframe: `Reframe the decision by indicating what factor should be examined before action.
 
 Return as a single paragraph.`,
+    pointOfNoReturn: `Identify the specific moment or condition after which correcting this oversight becomes exponentially harder.
+
+Focus on:
+• Planting or harvest windows passed
+• Resources already committed
+• Soil or crop damage that compounds
+
+Return a single, impactful sentence starting with "After..." or "Once..."`,
   },
 };
 
@@ -192,13 +222,29 @@ serve(async (req) => {
     }
     console.log(`[UQE] Extracted ${assumptions.length} assumptions`);
 
-    // Step 2: Generate the unanswered question
+    // Step 2: Generate the unanswered question with key assumption index
     console.log("[UQE] Step 2: Generating unanswered question...");
-    const question = await callAI([
+    const questionResponse = await callAI([
       { role: "system", content: SYSTEM_PROMPT },
-      { role: "user", content: `Original scenario:\n${input}\n\nExtracted assumptions:\n${assumptions.join("\n")}\n\n${domainPrompts.question}` },
+      { role: "user", content: `Original scenario:\n${input}\n\nExtracted assumptions:\n${assumptions.map((a, i) => `${i}. ${a}`).join("\n")}\n\n${domainPrompts.question}` },
     ]);
-    console.log("[UQE] Question generated");
+    
+    let question = "";
+    let keyAssumptionIndex = 0;
+    
+    try {
+      const jsonMatch = questionResponse.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[0]);
+        question = parsed.question || questionResponse;
+        keyAssumptionIndex = Math.min(assumptions.length - 1, Math.max(0, parsed.keyAssumptionIndex || 0));
+      } else {
+        question = questionResponse;
+      }
+    } catch {
+      question = questionResponse;
+    }
+    console.log("[UQE] Question generated, key assumption index:", keyAssumptionIndex);
 
     // Step 3: Analyze risk
     console.log("[UQE] Step 3: Analyzing risk...");
@@ -246,12 +292,22 @@ Question: ${question}
 Be concise and direct.` },
     ]);
 
+    // Step 7: Generate Point of No Return
+    console.log("[UQE] Step 7: Generating point of no return...");
+    const pointOfNoReturn = await callAI([
+      { role: "system", content: SYSTEM_PROMPT },
+      { role: "user", content: `Original scenario:\n${input}\n\nUnanswered question:\n${question}\n\nRisk if ignored:\n${riskIfIgnored}\n\n${domainPrompts.pointOfNoReturn}` },
+    ]);
+    console.log("[UQE] Point of no return generated");
+
     const result = {
       assumptions,
       question: question.replace(/^["']|["']$/g, '').trim(),
+      keyAssumptionIndex,
       whyItMatters: whyItMatters.trim(),
       riskIfIgnored: riskIfIgnored.trim(),
       reframedThinking: reframedThinking.trim(),
+      pointOfNoReturn: pointOfNoReturn.trim(),
       criticalityScore,
     };
 
