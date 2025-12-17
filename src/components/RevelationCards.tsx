@@ -1,0 +1,140 @@
+import { motion } from "framer-motion";
+import { AlertCircle, AlertTriangle, RefreshCw, Lightbulb } from "lucide-react";
+
+interface RevelationData {
+  question: string;
+  whyItMatters: string;
+  riskIfIgnored: string;
+  reframedThinking: string;
+  criticalityScore: number;
+}
+
+interface RevelationCardsProps {
+  data: RevelationData;
+  stage: "question" | "matters" | "risk" | "reframe" | "complete";
+}
+
+export const RevelationCards = ({ data, stage }: RevelationCardsProps) => {
+  const showMatters = stage === "matters" || stage === "risk" || stage === "reframe" || stage === "complete";
+  const showRisk = stage === "risk" || stage === "reframe" || stage === "complete";
+  const showReframe = stage === "reframe" || stage === "complete";
+
+  return (
+    <div className="space-y-8 max-w-2xl mx-auto">
+      {/* The Unanswered Question - Always First */}
+      <motion.div
+        initial={{ opacity: 0, y: 30 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 1, ease: [0.4, 0, 0.2, 1] }}
+        className="relative"
+      >
+        <div className="absolute -inset-4 uqe-glow-coral rounded-2xl opacity-50" />
+        <div className="relative bg-card/80 backdrop-blur-sm border border-primary/30 rounded-xl p-8">
+          <div className="flex items-start gap-4">
+            <div className="p-3 rounded-full bg-primary/10">
+              <AlertCircle className="w-6 h-6 text-primary" />
+            </div>
+            <div>
+              <p className="text-xs uppercase tracking-widest text-primary/70 mb-3">
+                Unanswered Question
+              </p>
+              <p className="uqe-heading-lg text-foreground leading-relaxed">
+                {data.question}
+              </p>
+            </div>
+          </div>
+          
+          {/* Criticality Bar */}
+          <div className="mt-6 pt-6 border-t border-border/30">
+            <div className="flex items-center gap-3">
+              <span className="text-xs text-muted-foreground">Criticality</span>
+              <div className="flex-1 h-1 bg-secondary rounded-full overflow-hidden">
+                <motion.div
+                  initial={{ width: 0 }}
+                  animate={{ width: `${data.criticalityScore * 20}%` }}
+                  transition={{ duration: 1.5, delay: 0.5 }}
+                  className="h-full bg-gradient-to-r from-primary/50 to-primary"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </motion.div>
+
+      {/* Why It Matters */}
+      {showMatters && (
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.8, ease: [0.4, 0, 0.2, 1] }}
+          className="bg-card/50 border border-border/50 rounded-xl p-6"
+        >
+          <div className="flex items-start gap-4">
+            <div className="p-2 rounded-lg bg-accent/10">
+              <Lightbulb className="w-5 h-5 text-accent" />
+            </div>
+            <div>
+              <p className="text-xs uppercase tracking-widest text-accent/70 mb-2">
+                Why It Matters
+              </p>
+              <p className="text-muted-foreground leading-relaxed">
+                {data.whyItMatters}
+              </p>
+            </div>
+          </div>
+        </motion.div>
+      )}
+
+      {/* Risk If Ignored */}
+      {showRisk && (
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.8, ease: [0.4, 0, 0.2, 1] }}
+          className="bg-card/50 border border-warning/20 rounded-xl p-6"
+        >
+          <div className="flex items-start gap-4">
+            <div className="p-2 rounded-lg bg-warning/10">
+              <AlertTriangle className="w-5 h-5 text-warning" />
+            </div>
+            <div>
+              <p className="text-xs uppercase tracking-widest text-warning/70 mb-2">
+                Risk If Ignored
+              </p>
+              <p className="text-muted-foreground leading-relaxed">
+                {data.riskIfIgnored}
+              </p>
+            </div>
+          </div>
+        </motion.div>
+      )}
+
+      {/* Reframed Thinking */}
+      {showReframe && (
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.8, ease: [0.4, 0, 0.2, 1] }}
+          className="relative overflow-hidden"
+        >
+          <div className="absolute inset-0 uqe-glow-cyan rounded-xl opacity-30" />
+          <div className="relative bg-card/50 border border-accent/30 rounded-xl p-6">
+            <div className="flex items-start gap-4">
+              <div className="p-2 rounded-lg bg-accent/10">
+                <RefreshCw className="w-5 h-5 text-accent" />
+              </div>
+              <div>
+                <p className="text-xs uppercase tracking-widest text-accent/70 mb-2">
+                  Reframed Thinking
+                </p>
+                <p className="text-foreground leading-relaxed">
+                  {data.reframedThinking}
+                </p>
+              </div>
+            </div>
+          </div>
+        </motion.div>
+      )}
+    </div>
+  );
+};
