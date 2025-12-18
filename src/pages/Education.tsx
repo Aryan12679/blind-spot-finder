@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Send, AlertCircle, Share2, History, Brain, GitCompare, Layers, LayoutDashboard, UserX, Scale, Users, LogOut } from "lucide-react";
+import { ArrowLeft, Send, AlertCircle, Share2, History, Brain, GitCompare, Layers, LayoutDashboard, UserX, Scale, Users, LogOut, FileDown } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { ThinkingAnimation } from "@/components/ThinkingAnimation";
 import { RevelationCards } from "@/components/RevelationCards";
@@ -11,6 +11,7 @@ import { ComparativeAnalysis } from "@/components/ComparativeAnalysis";
 import { CategoryView } from "@/components/CategoryView";
 import { Dashboard } from "@/components/Dashboard";
 import { DomainFeatureModal, FeatureType } from "@/components/DomainFeatures";
+import { ExportReport } from "@/components/ExportReport";
 import { useUQEAnalysis } from "@/hooks/useUQEAnalysis";
 import { useAnalysisHistory } from "@/hooks/useAnalysisHistory";
 import { useToast } from "@/hooks/use-toast";
@@ -28,6 +29,7 @@ const Education = () => {
   const [showCompare, setShowCompare] = useState(false);
   const [showCategories, setShowCategories] = useState(false);
   const [showDashboard, setShowDashboard] = useState(false);
+  const [showExport, setShowExport] = useState(false);
   const [activeFeature, setActiveFeature] = useState<FeatureType | null>(null);
   const { stage, assumptions, result, error, analyze, reset } = useUQEAnalysis();
   const { history, loading: historyLoading, saveAnalysis, saveReflection } = useAnalysisHistory();
@@ -109,6 +111,9 @@ const Education = () => {
             </button>
             <button onClick={() => setShowCategories(true)} className="text-muted-foreground hover:text-foreground transition-colors" title="Categories">
               <Layers className="w-4 h-4" />
+            </button>
+            <button onClick={() => setShowExport(true)} className="text-muted-foreground hover:text-foreground transition-colors" title="Export Report">
+              <FileDown className="w-4 h-4" />
             </button>
             {/* Domain-specific features */}
             <div className="w-px h-4 bg-border/50" />
@@ -293,6 +298,7 @@ const Education = () => {
         {showCategories && <CategoryView history={history} onClose={() => setShowCategories(false)} />}
         {showDashboard && <Dashboard history={history} onClose={() => setShowDashboard(false)} />}
         {activeFeature && <DomainFeatureModal feature={activeFeature} onClose={() => setActiveFeature(null)} />}
+        {showExport && <ExportReport history={history} onClose={() => setShowExport(false)} />}
       </AnimatePresence>
     </div>
   );
