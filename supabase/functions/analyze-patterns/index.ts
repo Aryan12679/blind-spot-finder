@@ -5,10 +5,20 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-async function callAI(messages: any[], model = "google/gemini-2.5-flash") {
+async function callAI(messages: any[], model = "google/gemini-2.5-flash", jsonMode = false) {
   const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
   if (!LOVABLE_API_KEY) {
     throw new Error("LOVABLE_API_KEY is not configured");
+  }
+
+  const body: any = {
+    model,
+    messages,
+    temperature: 0.4,
+  };
+
+  if (jsonMode) {
+    body.response_format = { type: "json_object" };
   }
 
   const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
@@ -17,11 +27,7 @@ async function callAI(messages: any[], model = "google/gemini-2.5-flash") {
       Authorization: `Bearer ${LOVABLE_API_KEY}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      model,
-      messages,
-      temperature: 0.4,
-    }),
+    body: JSON.stringify(body),
   });
 
   if (!response.ok) {
@@ -47,36 +53,72 @@ serve(async (req) => {
   }
 
   try {
-    const { analyses } = await req.json();
+    const body = await req.json();
+    const { type, analyses, analysis1, analysis2, history, feature, input } = body;
 
-    if (!analyses || !Array.isArray(analyses) || analyses.length < 2) {
-      return new Response(
-        JSON.stringify({ error: "Need at least 2 analyses for pattern recognition" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+    // Handle legacy pattern analysis format
+    if (analyses && !type) {
+      return handlePatternAnalysis(analyses);
     }
 
-    console.log(`[Pattern Analysis] Analyzing ${analyses.length} past blind spots`);
+    switch (type) {
+      case "patterns":
+        return handlePatternAnalysis(analyses || history);
+      
+      case "compare":
+        return handleCompareAnalysis(analysis1, analysis2);
+      
+      case "recommend":
+        return handleRecommendations(history);
+      
+      case "domain-feature":
+        return handleDomainFeature(feature, input);
+      
+      default:
+        return new Response(
+          JSON.stringify({ error: "Invalid analysis type" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+    }
+  } catch (error) {
+    console.error("[Analyze Patterns] Error:", error);
+    return new Response(
+      JSON.stringify({ 
+        error: error instanceof Error ? error.message : "Analysis failed" 
+      }),
+      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  }
+});
 
-    // Format the analyses for the AI
-    const analysisText = analyses.map((a: any, i: number) => 
-      `${i + 1}. Domain: ${a.domain}
+async function handlePatternAnalysis(analyses: any[]) {
+  if (!analyses || !Array.isArray(analyses) || analyses.length < 2) {
+    return new Response(
+      JSON.stringify({ error: "Need at least 2 analyses for pattern recognition" }),
+      { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  }
+
+  console.log(`[Pattern Analysis] Analyzing ${analyses.length} past blind spots`);
+
+  const analysisText = analyses.map((a: any, i: number) => 
+    `${i + 1}. Domain: ${a.domain}
    Question: ${a.question}
-   Category: ${a.blind_spot_category || 'unknown'}
+   Category: ${a.blind_spot_category || a.category || 'unknown'}
    Key Risk: ${a.risk_if_ignored || 'N/A'}`
-    ).join("\n\n");
+  ).join("\n\n");
 
-    const patternResponse = await callAI([
-      { 
-        role: "system", 
-        content: `You are a metacognitive analyst identifying recurring patterns in someone's thinking blind spots.
-        
+  const patternResponse = await callAI([
+    { 
+      role: "system", 
+      content: `You are a metacognitive analyst identifying recurring patterns in someone's thinking blind spots.
+      
 Your role is to find meaningful patterns that help the user understand their cognitive tendencies.
 Be specific, insightful, and constructive. Focus on patterns that can lead to self-improvement.` 
-      },
-      { 
-        role: "user", 
-        content: `Analyze these ${analyses.length} blind spots from a user's past analyses and identify recurring patterns in their thinking:
+    },
+    { 
+      role: "user", 
+      content: `Analyze these ${analyses.length} blind spots from a user's past analyses and identify recurring patterns in their thinking:
 
 ${analysisText}
 
@@ -90,42 +132,200 @@ Provide your analysis as a JSON object with:
 - "strengthHidden": A hidden strength that may be causing this pattern (1 sentence)
 
 Return ONLY valid JSON.` 
-      },
-    ]);
+    },
+  ]);
 
-    let result;
-    try {
-      const jsonMatch = patternResponse.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        result = JSON.parse(jsonMatch[0]);
-      } else {
-        throw new Error("No JSON found");
-      }
-    } catch {
-      console.log("[Pattern Analysis] Could not parse response, creating default");
-      result = {
-        primaryPattern: "Analysis could not identify a clear pattern with the available data.",
-        patternType: "cognitive",
-        frequency: `${analyses.length} analyses reviewed`,
-        triggerContext: "Pattern recognition requires more diverse examples.",
-        blindSpotTheme: "Continue adding analyses to reveal patterns.",
-        growthOpportunity: "Keep using UQE across different scenarios to build a richer pattern profile.",
-        strengthHidden: "Your willingness to examine blind spots shows strong metacognitive awareness.",
-      };
+  let result;
+  try {
+    const jsonMatch = patternResponse.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      result = JSON.parse(jsonMatch[0]);
+    } else {
+      throw new Error("No JSON found");
     }
+  } catch {
+    result = {
+      primaryPattern: "Analysis could not identify a clear pattern with the available data.",
+      patternType: "cognitive",
+      frequency: `${analyses.length} analyses reviewed`,
+      triggerContext: "Pattern recognition requires more diverse examples.",
+      blindSpotTheme: "Continue adding analyses to reveal patterns.",
+      growthOpportunity: "Keep using UQE across different scenarios to build a richer pattern profile.",
+      strengthHidden: "Your willingness to examine blind spots shows strong metacognitive awareness.",
+    };
+  }
 
-    console.log("[Pattern Analysis] Pattern analysis complete");
+  return new Response(JSON.stringify(result), {
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
 
-    return new Response(JSON.stringify(result), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-  } catch (error) {
-    console.error("[Pattern Analysis] Error:", error);
+async function handleCompareAnalysis(analysis1: any, analysis2: any) {
+  if (!analysis1 || !analysis2) {
     return new Response(
-      JSON.stringify({ 
-        error: error instanceof Error ? error.message : "Pattern analysis failed" 
-      }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      JSON.stringify({ error: "Two analyses required for comparison" }),
+      { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }
-});
+
+  console.log("[Compare Analysis] Comparing two analyses");
+
+  const response = await callAI([
+    { 
+      role: "system", 
+      content: `You are an expert at comparative analysis of blind spots. Compare two scenarios to identify key differences in assumptions and risks.` 
+    },
+    { 
+      role: "user", 
+      content: `Compare these two analyses:
+
+First: ${JSON.stringify(analysis1)}
+
+Second: ${JSON.stringify(analysis2)}
+
+Return JSON with:
+- "keyDifferences": string[] (3-4 key differences)
+- "sharedBlindSpots": string[] (common blind spots)
+- "uniqueToFirst": string[] (blind spots unique to first)
+- "uniqueToSecond": string[] (blind spots unique to second)
+- "riskComparison": string (which has higher risk and why)
+- "lessonsLearned": string (key takeaway)
+
+Return ONLY valid JSON.` 
+    },
+  ]);
+
+  let result;
+  try {
+    const jsonMatch = response.match(/\{[\s\S]*\}/);
+    result = jsonMatch ? JSON.parse(jsonMatch[0]) : {};
+  } catch {
+    result = {
+      keyDifferences: ["Unable to parse comparison"],
+      sharedBlindSpots: [],
+      uniqueToFirst: [],
+      uniqueToSecond: [],
+      riskComparison: "Comparison could not be completed",
+      lessonsLearned: "Try with more detailed analyses",
+    };
+  }
+
+  return new Response(JSON.stringify(result), {
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+async function handleRecommendations(history: any[]) {
+  if (!history || history.length < 3) {
+    return new Response(
+      JSON.stringify({ recommendations: [] }),
+      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  }
+
+  console.log("[Recommendations] Generating recommendations from", history.length, "analyses");
+
+  const response = await callAI([
+    { 
+      role: "system", 
+      content: `You are an expert at anticipating blind spots. Based on past analyses, recommend proactive questions to ask before starting new scenarios.` 
+    },
+    { 
+      role: "user", 
+      content: `Based on these past analyses, what questions should this user ask BEFORE starting new scenarios?
+
+${JSON.stringify(history)}
+
+Return JSON with:
+{
+  "recommendations": [
+    { "question": string, "context": string, "priority": "high" | "medium" | "low" }
+  ]
+}
+
+Provide 3-5 recommendations. Return ONLY valid JSON.` 
+    },
+  ]);
+
+  let result;
+  try {
+    const jsonMatch = response.match(/\{[\s\S]*\}/);
+    result = jsonMatch ? JSON.parse(jsonMatch[0]) : { recommendations: [] };
+  } catch {
+    result = { recommendations: [] };
+  }
+
+  return new Response(JSON.stringify(result), {
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+async function handleDomainFeature(feature: string, input: string) {
+  if (!feature || !input) {
+    return new Response(
+      JSON.stringify({ error: "Feature and input required" }),
+      { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  }
+
+  console.log("[Domain Feature] Analyzing:", feature);
+
+  const featurePrompts: Record<string, string> = {
+    // Healthcare
+    health_behavior_drift: `Analyze patient behavior patterns to detect pre-clinical health decline. Look for appointment delays, medication refill gaps, insurance claim hesitation, communication tone changes. Assess Health Likelihood Score Index (HLSI).`,
+    
+    treatment_adherence: `Predict treatment compliance likelihood. Consider past compliance history, stress levels, financial constraints, social support. Provide risk-adjusted treatment recommendations.`,
+    
+    medical_financial_trauma: `Detect healthcare avoidance from financial trauma. Look for care delays after bills, insurance claim anxiety, skipped follow-ups, financial stress language.`,
+    
+    // Education
+    academic_identity_collapse: `Detect academic identity loss preceding dropout. Look for self-description changes, email tone shifts, reduced participation, career indecision. Assess Future Employability Index (FEI).`,
+    
+    effort_outcome_mismatch: `Identify wasted effort leading to burnout. Correlate time invested vs output quality, skills vs market demand, resource efficiency.`,
+    
+    peer_comparison_toxicity: `Detect unhealthy peer comparison causing academic harm. Analyze peer language patterns, withdrawal behaviors, achievement anxiety, competitive damage.`,
+    
+    // Agriculture
+    farmer_distress: `Detect psychological distress in farmer communications. Look for hopelessness, panic wording, repeated indecision, financial fear. Calculate Psychological Resilience Index (PRI).`,
+    
+    policy_confusion: `Identify scheme mismatches before rejection. Analyze farmer profile vs requirements, eligibility gaps, rejection patterns.`,
+    
+    market_manipulation: `Detect psychological price manipulation. Analyze price patterns, trader communications, narrative shifts, misinformation.`,
+  };
+
+  const prompt = featurePrompts[feature] || "Analyze for risks and patterns.";
+
+  const response = await callAI([
+    { 
+      role: "system", 
+      content: `You are an expert analyst. ${prompt}
+
+Return JSON with:
+- "riskLevel": "high" | "medium" | "low"
+- "findings": string[] (3-5 key findings)
+- "recommendations": string[] (3-5 actionable recommendations)
+- "urgentAction": string | null (only if immediate action needed)
+
+Be specific and actionable.` 
+    },
+    { role: "user", content: input },
+  ]);
+
+  let result;
+  try {
+    const jsonMatch = response.match(/\{[\s\S]*\}/);
+    result = jsonMatch ? JSON.parse(jsonMatch[0]) : null;
+    if (!result) throw new Error("No JSON");
+  } catch {
+    result = {
+      riskLevel: "medium",
+      findings: ["Unable to fully analyze the provided input"],
+      recommendations: ["Please provide more detailed information for accurate analysis"],
+      urgentAction: null,
+    };
+  }
+
+  return new Response(JSON.stringify(result), {
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}

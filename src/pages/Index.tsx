@@ -2,19 +2,18 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { AnimatedText, FadeInText } from "@/components/AnimatedText";
+import { useAuth } from "@/contexts/AuthContext";
 
 const Index = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [showFirstLine, setShowFirstLine] = useState(false);
   const [showSecondLine, setShowSecondLine] = useState(false);
   const [showButtons, setShowButtons] = useState(false);
 
   useEffect(() => {
-    // Start first line after brief pause
     const timer1 = setTimeout(() => setShowFirstLine(true), 800);
-    // Second line after first completes
     const timer2 = setTimeout(() => setShowSecondLine(true), 4000);
-    // Buttons appear last
     const timer3 = setTimeout(() => setShowButtons(true), 6000);
 
     return () => {
@@ -23,6 +22,14 @@ const Index = () => {
       clearTimeout(timer3);
     };
   }, []);
+
+  const handleSignIn = () => {
+    if (user) {
+      navigate("/domains");
+    } else {
+      navigate("/auth");
+    }
+  };
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center relative overflow-hidden">
@@ -93,21 +100,23 @@ const Index = () => {
               className="flex flex-col sm:flex-row items-center justify-center gap-4"
             >
               <motion.button
-                onClick={() => navigate("/domains")}
+                onClick={handleSignIn}
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 className="uqe-button-primary min-w-[200px]"
               >
-                Sign In
+                {user ? "Go to Dashboard" : "Sign In"}
               </motion.button>
-              <motion.button
-                onClick={() => navigate("/domains")}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                className="px-8 py-4 bg-transparent border border-border/50 text-foreground rounded-lg hover:border-border hover:bg-secondary/30 transition-all min-w-[200px]"
-              >
-                Sign Up
-              </motion.button>
+              {!user && (
+                <motion.button
+                  onClick={() => navigate("/auth")}
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  className="px-8 py-4 bg-transparent border border-border/50 text-foreground rounded-lg hover:border-border hover:bg-secondary/30 transition-all min-w-[200px]"
+                >
+                  Sign Up
+                </motion.button>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
