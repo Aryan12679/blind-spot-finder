@@ -14,7 +14,57 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      uqe_analysis_history: {
+        Row: {
+          assumptions: Json | null
+          created_at: string
+          criticality_score: number | null
+          domain: string
+          id: string
+          key_assumption_index: number | null
+          point_of_no_return: string | null
+          question: string
+          reframed_thinking: string | null
+          risk_if_ignored: string | null
+          scenario: string
+          second_order_question: string | null
+          session_id: string
+          why_it_matters: string | null
+        }
+        Insert: {
+          assumptions?: Json | null
+          created_at?: string
+          criticality_score?: number | null
+          domain: string
+          id?: string
+          key_assumption_index?: number | null
+          point_of_no_return?: string | null
+          question: string
+          reframed_thinking?: string | null
+          risk_if_ignored?: string | null
+          scenario: string
+          second_order_question?: string | null
+          session_id: string
+          why_it_matters?: string | null
+        }
+        Update: {
+          assumptions?: Json | null
+          created_at?: string
+          criticality_score?: number | null
+          domain?: string
+          id?: string
+          key_assumption_index?: number | null
+          point_of_no_return?: string | null
+          question?: string
+          reframed_thinking?: string | null
+          risk_if_ignored?: string | null
+          scenario?: string
+          second_order_question?: string | null
+          session_id?: string
+          why_it_matters?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

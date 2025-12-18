@@ -1,10 +1,13 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Send, AlertCircle } from "lucide-react";
+import { ArrowLeft, Send, AlertCircle, Share2, History } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { ThinkingAnimation } from "@/components/ThinkingAnimation";
 import { RevelationCards } from "@/components/RevelationCards";
+import { InsightCard } from "@/components/InsightCard";
+import { Timeline } from "@/components/Timeline";
 import { useUQEAnalysis } from "@/hooks/useUQEAnalysis";
+import { useAnalysisHistory } from "@/hooks/useAnalysisHistory";
 import { useToast } from "@/hooks/use-toast";
 
 const Healthcare = () => {
@@ -12,7 +15,10 @@ const Healthcare = () => {
   const { toast } = useToast();
   const [input, setInput] = useState("");
   const [isPulsing, setIsPulsing] = useState(true);
+  const [showInsightCard, setShowInsightCard] = useState(false);
+  const [showTimeline, setShowTimeline] = useState(false);
   const { stage, assumptions, result, error, analyze, reset } = useUQEAnalysis();
+  const { history, loading: historyLoading, saveAnalysis } = useAnalysisHistory();
 
   useEffect(() => {
     setIsPulsing(input.length === 0);
@@ -28,10 +34,18 @@ const Healthcare = () => {
     }
   }, [error, toast]);
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!input.trim()) return;
-    analyze(input, "healthcare");
+    const scenario = input;
+    await analyze(input, "healthcare");
   };
+
+  // Save to history when analysis completes
+  useEffect(() => {
+    if (stage === "complete" && result && input) {
+      saveAnalysis(input, "healthcare", result);
+    }
+  }, [stage, result]);
 
   const handleReset = () => {
     reset();
@@ -40,7 +54,7 @@ const Healthcare = () => {
   };
 
   const showThinking = ["extracting", "compressing", "silence"].includes(stage);
-  const showRevelation = ["question", "matters", "risk", "reframe", "complete"].includes(stage);
+  const showRevelation = ["question", "matters", "risk", "reframe", "secondOrder", "complete"].includes(stage);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -54,9 +68,19 @@ const Healthcare = () => {
             <ArrowLeft className="w-4 h-4" />
             <span className="text-sm">Back</span>
           </button>
-          <div className="flex items-center gap-3">
-            <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-            <span className="text-sm text-muted-foreground">Healthcare</span>
+          <div className="flex items-center gap-4">
+            <button
+              onClick={() => setShowTimeline(true)}
+              className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors"
+              title="View history"
+            >
+              <History className="w-4 h-4" />
+              <span className="text-sm hidden sm:inline">History</span>
+            </button>
+            <div className="flex items-center gap-3">
+              <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
+              <span className="text-sm text-muted-foreground">Healthcare</span>
+            </div>
           </div>
         </div>
       </header>
@@ -149,9 +173,9 @@ const Healthcare = () => {
                   transition={{ duration: 0.8 }}
                   className="w-full max-w-3xl"
                 >
-                  <RevelationCards
+                <RevelationCards
                     data={result}
-                    stage={stage as "question" | "matters" | "risk" | "reframe" | "complete"}
+                    stage={stage as "question" | "matters" | "risk" | "reframe" | "secondOrder" | "complete"}
                   />
 
                   {stage === "complete" && (
@@ -159,8 +183,15 @@ const Healthcare = () => {
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: 1 }}
-                      className="mt-12 text-center"
+                      className="mt-12 flex flex-col items-center gap-4"
                     >
+                      <button
+                        onClick={() => setShowInsightCard(true)}
+                        className="flex items-center gap-2 px-4 py-2 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary transition-colors"
+                      >
+                        <Share2 className="w-4 h-4" />
+                        <span className="text-sm">Export Insight Card</span>
+                      </button>
                       <button
                         onClick={handleReset}
                         className="text-sm text-muted-foreground hover:text-foreground transition-colors underline underline-offset-4"
@@ -182,6 +213,24 @@ const Healthcare = () => {
           UQE does not replace clinical judgment. It protects it from blind spots.
         </p>
       </footer>
+
+      {/* Modals */}
+      <AnimatePresence>
+        {showInsightCard && result && (
+          <InsightCard
+            result={result}
+            domain="healthcare"
+            onClose={() => setShowInsightCard(false)}
+          />
+        )}
+        {showTimeline && (
+          <Timeline
+            history={history}
+            loading={historyLoading}
+            onClose={() => setShowTimeline(false)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 };

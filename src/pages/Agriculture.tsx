@@ -1,10 +1,13 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Send, AlertCircle } from "lucide-react";
+import { ArrowLeft, Send, AlertCircle, Share2, History } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { ThinkingAnimation } from "@/components/ThinkingAnimation";
 import { RevelationCards } from "@/components/RevelationCards";
+import { InsightCard } from "@/components/InsightCard";
+import { Timeline } from "@/components/Timeline";
 import { useUQEAnalysis } from "@/hooks/useUQEAnalysis";
+import { useAnalysisHistory } from "@/hooks/useAnalysisHistory";
 import { useToast } from "@/hooks/use-toast";
 
 const Agriculture = () => {
@@ -12,7 +15,10 @@ const Agriculture = () => {
   const { toast } = useToast();
   const [input, setInput] = useState("");
   const [isPulsing, setIsPulsing] = useState(true);
+  const [showInsightCard, setShowInsightCard] = useState(false);
+  const [showTimeline, setShowTimeline] = useState(false);
   const { stage, assumptions, result, error, analyze, reset } = useUQEAnalysis();
+  const { history, loading: historyLoading, saveAnalysis } = useAnalysisHistory();
 
   useEffect(() => {
     setIsPulsing(input.length === 0);
@@ -28,10 +34,16 @@ const Agriculture = () => {
     }
   }, [error, toast]);
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!input.trim()) return;
-    analyze(input, "agriculture");
+    await analyze(input, "agriculture");
   };
+
+  useEffect(() => {
+    if (stage === "complete" && result && input) {
+      saveAnalysis(input, "agriculture", result);
+    }
+  }, [stage, result]);
 
   const handleReset = () => {
     reset();
@@ -40,7 +52,7 @@ const Agriculture = () => {
   };
 
   const showThinking = ["extracting", "compressing", "silence"].includes(stage);
-  const showRevelation = ["question", "matters", "risk", "reframe", "complete"].includes(stage);
+  const showRevelation = ["question", "matters", "risk", "reframe", "secondOrder", "complete"].includes(stage);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -54,9 +66,19 @@ const Agriculture = () => {
             <ArrowLeft className="w-4 h-4" />
             <span className="text-sm">Back</span>
           </button>
-          <div className="flex items-center gap-3">
-            <div className="w-2 h-2 rounded-full bg-warning animate-pulse" />
-            <span className="text-sm text-muted-foreground">Agriculture</span>
+          <div className="flex items-center gap-4">
+            <button
+              onClick={() => setShowTimeline(true)}
+              className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors"
+              title="View history"
+            >
+              <History className="w-4 h-4" />
+              <span className="text-sm hidden sm:inline">History</span>
+            </button>
+            <div className="flex items-center gap-3">
+              <div className="w-2 h-2 rounded-full bg-warning animate-pulse" />
+              <span className="text-sm text-muted-foreground">Agriculture</span>
+            </div>
           </div>
         </div>
       </header>
@@ -149,7 +171,7 @@ const Agriculture = () => {
                 >
                   <RevelationCards
                     data={result}
-                    stage={stage as "question" | "matters" | "risk" | "reframe" | "complete"}
+                    stage={stage as "question" | "matters" | "risk" | "reframe" | "secondOrder" | "complete"}
                   />
 
                   {stage === "complete" && (
@@ -157,8 +179,15 @@ const Agriculture = () => {
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: 1 }}
-                      className="mt-12 text-center"
+                      className="mt-12 flex flex-col items-center gap-4"
                     >
+                      <button
+                        onClick={() => setShowInsightCard(true)}
+                        className="flex items-center gap-2 px-4 py-2 rounded-lg bg-warning/10 hover:bg-warning/20 text-warning transition-colors"
+                      >
+                        <Share2 className="w-4 h-4" />
+                        <span className="text-sm">Export Insight Card</span>
+                      </button>
                       <button
                         onClick={handleReset}
                         className="text-sm text-muted-foreground hover:text-foreground transition-colors underline underline-offset-4"
@@ -180,6 +209,24 @@ const Agriculture = () => {
           UQE does not replace agricultural judgment. It protects it from blind spots.
         </p>
       </footer>
+
+      {/* Modals */}
+      <AnimatePresence>
+        {showInsightCard && result && (
+          <InsightCard
+            result={result}
+            domain="agriculture"
+            onClose={() => setShowInsightCard(false)}
+          />
+        )}
+        {showTimeline && (
+          <Timeline
+            history={history}
+            loading={historyLoading}
+            onClose={() => setShowTimeline(false)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 };
