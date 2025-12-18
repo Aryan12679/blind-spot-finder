@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { AlertCircle, AlertTriangle, RefreshCw, Lightbulb, Clock } from "lucide-react";
+import { AlertCircle, AlertTriangle, RefreshCw, Lightbulb, Clock, ArrowRight } from "lucide-react";
 import { AssumptionTraceback } from "./AssumptionTraceback";
 import type { Assumption } from "@/lib/uqe-api";
 
@@ -9,6 +9,8 @@ interface RevelationData {
   riskIfIgnored: string;
   reframedThinking: string;
   pointOfNoReturn: string;
+  secondOrderQuestion: string;
+  secondOrderContext: string;
   criticalityScore: number;
   assumptions: Assumption[];
   keyAssumptionIndex: number;
@@ -16,13 +18,14 @@ interface RevelationData {
 
 interface RevelationCardsProps {
   data: RevelationData;
-  stage: "question" | "matters" | "risk" | "reframe" | "complete";
+  stage: "question" | "matters" | "risk" | "reframe" | "secondOrder" | "complete";
 }
 
 export const RevelationCards = ({ data, stage }: RevelationCardsProps) => {
-  const showMatters = stage === "matters" || stage === "risk" || stage === "reframe" || stage === "complete";
-  const showRisk = stage === "risk" || stage === "reframe" || stage === "complete";
-  const showReframe = stage === "reframe" || stage === "complete";
+  const showMatters = stage === "matters" || stage === "risk" || stage === "reframe" || stage === "secondOrder" || stage === "complete";
+  const showRisk = stage === "risk" || stage === "reframe" || stage === "secondOrder" || stage === "complete";
+  const showReframe = stage === "reframe" || stage === "secondOrder" || stage === "complete";
+  const showSecondOrder = stage === "secondOrder" || stage === "complete";
   const showTraceback = stage === "complete";
 
   return (
@@ -158,6 +161,46 @@ export const RevelationCards = ({ data, stage }: RevelationCardsProps) => {
                 <p className="text-foreground leading-relaxed">
                   {data.reframedThinking}
                 </p>
+              </div>
+            </div>
+          </div>
+        </motion.div>
+      )}
+
+      {/* Second-Order Question - The Thinking Ladder */}
+      {showSecondOrder && data.secondOrderQuestion && (
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.8, ease: [0.4, 0, 0.2, 1] }}
+          className="relative"
+        >
+          <div className="absolute -inset-2 bg-gradient-to-r from-primary/10 via-accent/10 to-primary/10 rounded-xl opacity-50 blur-sm" />
+          <div className="relative bg-card/60 border border-primary/20 rounded-xl p-6">
+            <div className="flex items-start gap-4">
+              <div className="p-2 rounded-lg bg-primary/10">
+                <ArrowRight className="w-5 h-5 text-primary" />
+              </div>
+              <div className="flex-1">
+                <div className="flex items-center gap-2 mb-2">
+                  <p className="text-xs uppercase tracking-widest text-primary/70">
+                    If That Question Is Answered
+                  </p>
+                  <div className="h-px flex-1 bg-gradient-to-r from-primary/30 to-transparent" />
+                </div>
+                <p className="text-foreground font-medium leading-relaxed mb-3">
+                  {data.secondOrderQuestion}
+                </p>
+                {data.secondOrderContext && (
+                  <motion.p
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ delay: 0.3 }}
+                    className="text-sm text-muted-foreground italic border-l-2 border-primary/20 pl-3"
+                  >
+                    {data.secondOrderContext}
+                  </motion.p>
+                )}
               </div>
             </div>
           </div>

@@ -1,7 +1,7 @@
 import { useState, useCallback } from "react";
 import { analyzeWithUQE, UQEResult, Domain, Assumption } from "@/lib/uqe-api";
 
-type Stage = "input" | "extracting" | "compressing" | "silence" | "question" | "matters" | "risk" | "reframe" | "complete" | "error";
+type Stage = "input" | "extracting" | "compressing" | "silence" | "question" | "matters" | "risk" | "reframe" | "secondOrder" | "complete" | "error";
 
 interface UseUQEAnalysisResult {
   stage: Stage;
@@ -58,6 +58,9 @@ export function useUQEAnalysis(): UseUQEAnalysisResult {
       setStage("reframe");
       
       await delay(2000);
+      setStage("secondOrder");
+      
+      await delay(2500);
       setStage("complete");
     } catch (err) {
       console.error("Analysis failed:", err);

@@ -15,6 +15,8 @@ export interface UQEResult {
   riskIfIgnored: string;
   reframedThinking: string;
   pointOfNoReturn: string;
+  secondOrderQuestion: string;
+  secondOrderContext: string;
   criticalityScore: number;
 }
 
