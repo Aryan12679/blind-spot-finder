@@ -17,6 +17,7 @@ export interface UQEResult {
   pointOfNoReturn: string;
   secondOrderQuestion: string;
   secondOrderContext: string;
+  expertContrast: string;
   criticalityScore: number;
 }
 

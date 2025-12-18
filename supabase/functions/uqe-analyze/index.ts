@@ -376,6 +376,28 @@ Return ONLY valid JSON.` },
     }
     console.log("[UQE] Second-order question generated");
 
+    // Step 9: Generate Expert Contrast
+    console.log("[UQE] Step 9: Generating expert contrast...");
+    const expertContrastResponse = await callAI([
+      { role: "system", content: SYSTEM_PROMPT },
+      { role: "user", content: `You are analyzing when experts typically ask certain questions compared to novices.
+
+Based on the unanswered question identified, explain how experienced practitioners in this ${domain} domain typically approach similar scenarios differently.
+
+Scenario: ${input}
+Unanswered Question: ${question}
+Key Blind Spot: ${assumptions[keyAssumptionIndex]}
+
+Provide a brief contrast (2-3 sentences) explaining:
+- When experts typically ask this question (early, as a routine check, before certain decisions)
+- What makes them ask it earlier than others
+
+Be specific to this domain. Return as a single paragraph without any labels or prefixes.` },
+    ]);
+    
+    const expertContrast = expertContrastResponse.trim();
+    console.log("[UQE] Expert contrast generated");
+
     const result = {
       assumptions: assumptionsWithConfidence,
       question: question.replace(/^["']|["']$/g, '').trim(),
@@ -386,6 +408,7 @@ Return ONLY valid JSON.` },
       pointOfNoReturn: pointOfNoReturn.trim(),
       secondOrderQuestion: secondOrderQuestion.replace(/^["']|["']$/g, '').trim(),
       secondOrderContext: secondOrderContext.trim(),
+      expertContrast,
       criticalityScore,
     };
 

@@ -20,10 +20,13 @@ export type Database = {
           created_at: string
           criticality_score: number | null
           domain: string
+          expert_contrast: string | null
           id: string
           key_assumption_index: number | null
           point_of_no_return: string | null
           question: string
+          reflected_at: string | null
+          reflection_text: string | null
           reframed_thinking: string | null
           risk_if_ignored: string | null
           scenario: string
@@ -36,10 +39,13 @@ export type Database = {
           created_at?: string
           criticality_score?: number | null
           domain: string
+          expert_contrast?: string | null
           id?: string
           key_assumption_index?: number | null
           point_of_no_return?: string | null
           question: string
+          reflected_at?: string | null
+          reflection_text?: string | null
           reframed_thinking?: string | null
           risk_if_ignored?: string | null
           scenario: string
@@ -52,10 +58,13 @@ export type Database = {
           created_at?: string
           criticality_score?: number | null
           domain?: string
+          expert_contrast?: string | null
           id?: string
           key_assumption_index?: number | null
           point_of_no_return?: string | null
           question?: string
+          reflected_at?: string | null
+          reflection_text?: string | null
           reframed_thinking?: string | null
           risk_if_ignored?: string | null
           scenario?: string

@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { AlertCircle, AlertTriangle, RefreshCw, Lightbulb, Clock, ArrowRight } from "lucide-react";
+import { AlertCircle, AlertTriangle, RefreshCw, Lightbulb, Clock, ArrowRight, GraduationCap } from "lucide-react";
 import { AssumptionTraceback } from "./AssumptionTraceback";
 import type { Assumption } from "@/lib/uqe-api";
 
@@ -11,6 +11,7 @@ interface RevelationData {
   pointOfNoReturn: string;
   secondOrderQuestion: string;
   secondOrderContext: string;
+  expertContrast: string;
   criticalityScore: number;
   assumptions: Assumption[];
   keyAssumptionIndex: number;
@@ -18,14 +19,15 @@ interface RevelationData {
 
 interface RevelationCardsProps {
   data: RevelationData;
-  stage: "question" | "matters" | "risk" | "reframe" | "secondOrder" | "complete";
+  stage: "question" | "matters" | "risk" | "reframe" | "secondOrder" | "expert" | "complete";
 }
 
 export const RevelationCards = ({ data, stage }: RevelationCardsProps) => {
-  const showMatters = stage === "matters" || stage === "risk" || stage === "reframe" || stage === "secondOrder" || stage === "complete";
-  const showRisk = stage === "risk" || stage === "reframe" || stage === "secondOrder" || stage === "complete";
-  const showReframe = stage === "reframe" || stage === "secondOrder" || stage === "complete";
-  const showSecondOrder = stage === "secondOrder" || stage === "complete";
+  const showMatters = stage === "matters" || stage === "risk" || stage === "reframe" || stage === "secondOrder" || stage === "expert" || stage === "complete";
+  const showRisk = stage === "risk" || stage === "reframe" || stage === "secondOrder" || stage === "expert" || stage === "complete";
+  const showReframe = stage === "reframe" || stage === "secondOrder" || stage === "expert" || stage === "complete";
+  const showSecondOrder = stage === "secondOrder" || stage === "expert" || stage === "complete";
+  const showExpert = stage === "expert" || stage === "complete";
   const showTraceback = stage === "complete";
 
   return (
@@ -202,6 +204,30 @@ export const RevelationCards = ({ data, stage }: RevelationCardsProps) => {
                   </motion.p>
                 )}
               </div>
+            </div>
+          </div>
+        </motion.div>
+      )}
+
+      {/* Expert Contrast Mode */}
+      {showExpert && data.expertContrast && (
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.8, ease: [0.4, 0, 0.2, 1] }}
+          className="bg-card/50 border border-border/50 rounded-xl p-6"
+        >
+          <div className="flex items-start gap-4">
+            <div className="p-2 rounded-lg bg-secondary">
+              <GraduationCap className="w-5 h-5 text-muted-foreground" />
+            </div>
+            <div>
+              <p className="text-xs uppercase tracking-widest text-muted-foreground/70 mb-2">
+                How Experts Differ
+              </p>
+              <p className="text-muted-foreground leading-relaxed">
+                {data.expertContrast}
+              </p>
             </div>
           </div>
         </motion.div>
