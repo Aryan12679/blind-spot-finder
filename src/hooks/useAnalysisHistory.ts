@@ -15,6 +15,7 @@ export interface AnalysisRecord {
   reframed_thinking: string | null;
   point_of_no_return: string | null;
   expert_contrast: string | null;
+  blind_spot_category: string | null;
   criticality_score: number | null;
   reflection_text: string | null;
   reflected_at: string | null;
@@ -66,6 +67,7 @@ export function useAnalysisHistory() {
         reframed_thinking: result.reframedThinking,
         point_of_no_return: result.pointOfNoReturn,
         expert_contrast: result.expertContrast,
+        blind_spot_category: result.blindSpotCategory,
         criticality_score: result.criticalityScore,
         assumptions: JSON.parse(JSON.stringify(result.assumptions)) as Json,
         key_assumption_index: result.keyAssumptionIndex,

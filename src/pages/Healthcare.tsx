@@ -1,11 +1,14 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Send, AlertCircle, Share2, History } from "lucide-react";
+import { ArrowLeft, Send, AlertCircle, Share2, History, Brain, GitCompare, Layers } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { ThinkingAnimation } from "@/components/ThinkingAnimation";
 import { RevelationCards } from "@/components/RevelationCards";
 import { InsightCard } from "@/components/InsightCard";
 import { Timeline } from "@/components/Timeline";
+import { PatternRecognition } from "@/components/PatternRecognition";
+import { ComparativeAnalysis } from "@/components/ComparativeAnalysis";
+import { CategoryView } from "@/components/CategoryView";
 import { useUQEAnalysis } from "@/hooks/useUQEAnalysis";
 import { useAnalysisHistory } from "@/hooks/useAnalysisHistory";
 import { useToast } from "@/hooks/use-toast";
@@ -17,6 +20,9 @@ const Healthcare = () => {
   const [isPulsing, setIsPulsing] = useState(true);
   const [showInsightCard, setShowInsightCard] = useState(false);
   const [showTimeline, setShowTimeline] = useState(false);
+  const [showPatterns, setShowPatterns] = useState(false);
+  const [showCompare, setShowCompare] = useState(false);
+  const [showCategories, setShowCategories] = useState(false);
   const { stage, assumptions, result, error, analyze, reset } = useUQEAnalysis();
   const { history, loading: historyLoading, saveAnalysis, saveReflection } = useAnalysisHistory();
 
@@ -76,6 +82,27 @@ const Healthcare = () => {
             >
               <History className="w-4 h-4" />
               <span className="text-sm hidden sm:inline">History</span>
+            </button>
+            <button
+              onClick={() => setShowPatterns(true)}
+              className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors"
+              title="Pattern recognition"
+            >
+              <Brain className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => setShowCompare(true)}
+              className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors"
+              title="Compare analyses"
+            >
+              <GitCompare className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => setShowCategories(true)}
+              className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors"
+              title="View categories"
+            >
+              <Layers className="w-4 h-4" />
             </button>
             <div className="flex items-center gap-3">
               <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
@@ -229,6 +256,24 @@ const Healthcare = () => {
             loading={historyLoading}
             onClose={() => setShowTimeline(false)}
             onSaveReflection={saveReflection}
+          />
+        )}
+        {showPatterns && (
+          <PatternRecognition
+            history={history}
+            onClose={() => setShowPatterns(false)}
+          />
+        )}
+        {showCompare && (
+          <ComparativeAnalysis
+            history={history}
+            onClose={() => setShowCompare(false)}
+          />
+        )}
+        {showCategories && (
+          <CategoryView
+            history={history}
+            onClose={() => setShowCategories(false)}
           />
         )}
       </AnimatePresence>

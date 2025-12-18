@@ -17,6 +17,7 @@ export type Database = {
       uqe_analysis_history: {
         Row: {
           assumptions: Json | null
+          blind_spot_category: string | null
           created_at: string
           criticality_score: number | null
           domain: string
@@ -36,6 +37,7 @@ export type Database = {
         }
         Insert: {
           assumptions?: Json | null
+          blind_spot_category?: string | null
           created_at?: string
           criticality_score?: number | null
           domain: string
@@ -55,6 +57,7 @@ export type Database = {
         }
         Update: {
           assumptions?: Json | null
+          blind_spot_category?: string | null
           created_at?: string
           criticality_score?: number | null
           domain?: string

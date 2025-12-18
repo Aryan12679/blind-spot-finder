@@ -18,6 +18,7 @@ export interface UQEResult {
   secondOrderQuestion: string;
   secondOrderContext: string;
   expertContrast: string;
+  blindSpotCategory: string;
   criticalityScore: number;
 }
 

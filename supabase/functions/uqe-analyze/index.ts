@@ -398,6 +398,34 @@ Be specific to this domain. Return as a single paragraph without any labels or p
     const expertContrast = expertContrastResponse.trim();
     console.log("[UQE] Expert contrast generated");
 
+    // Step 10: Categorize the blind spot
+    console.log("[UQE] Step 10: Categorizing blind spot...");
+    const categoryResponse = await callAI([
+      { role: "system", content: SYSTEM_PROMPT },
+      { role: "user", content: `Categorize this blind spot into ONE of these categories:
+
+Categories:
+- "temporal" - Timing-related assumptions (when to act, deadlines, sequences)
+- "causal" - Cause-effect assumptions (what causes what)
+- "resource" - Resource assumptions (availability, costs, capacity)
+- "stakeholder" - People-related assumptions (who is affected, motivations)
+- "environmental" - Context/environment assumptions (conditions, settings)
+- "methodological" - Process/method assumptions (how things are done)
+- "outcome" - Result/goal assumptions (what success looks like)
+
+Blind Spot Question: ${question}
+Key Assumption: ${assumptions[keyAssumptionIndex]}
+Domain: ${domain}
+
+Respond with ONLY the category name (one word, lowercase).` },
+    ]);
+    
+    const validCategories = ["temporal", "causal", "resource", "stakeholder", "environmental", "methodological", "outcome"];
+    const blindSpotCategory = validCategories.includes(categoryResponse.trim().toLowerCase()) 
+      ? categoryResponse.trim().toLowerCase() 
+      : "causal";
+    console.log(`[UQE] Blind spot category: ${blindSpotCategory}`);
+
     const result = {
       assumptions: assumptionsWithConfidence,
       question: question.replace(/^["']|["']$/g, '').trim(),
@@ -409,6 +437,7 @@ Be specific to this domain. Return as a single paragraph without any labels or p
       secondOrderQuestion: secondOrderQuestion.replace(/^["']|["']$/g, '').trim(),
       secondOrderContext: secondOrderContext.trim(),
       expertContrast,
+      blindSpotCategory,
       criticalityScore,
     };
 
