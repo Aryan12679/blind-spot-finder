@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { X, Download, FileText, Table } from "lucide-react";
+import { X, Download, FileText, Table, FileType } from "lucide-react";
 import type { AnalysisRecord } from "@/hooks/useAnalysisHistory";
 import { useToast } from "@/hooks/use-toast";
+import jsPDF from "jspdf";
 
 interface ExportReportProps {
   history: AnalysisRecord[];
@@ -67,6 +68,210 @@ export const ExportReport = ({ history, onClose }: ExportReportProps) => {
     downloadFile(markdown, "uqe-analysis-report.md", "text/markdown");
     
     toast({ title: "Markdown report exported successfully" });
+    setExporting(false);
+  };
+
+  const exportAsPDF = () => {
+    if (history.length === 0) {
+      toast({ variant: "destructive", title: "No data to export" });
+      return;
+    }
+
+    setExporting(true);
+
+    try {
+      const doc = new jsPDF();
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const margin = 20;
+      const contentWidth = pageWidth - margin * 2;
+      let yPos = 20;
+
+      // Helper to add new page if needed
+      const checkPageBreak = (neededHeight: number) => {
+        if (yPos + neededHeight > doc.internal.pageSize.getHeight() - 20) {
+          doc.addPage();
+          yPos = 20;
+        }
+      };
+
+      // Helper to wrap text
+      const addWrappedText = (text: string, x: number, y: number, maxWidth: number, fontSize: number) => {
+        doc.setFontSize(fontSize);
+        const lines = doc.splitTextToSize(text, maxWidth);
+        doc.text(lines, x, y);
+        return lines.length * fontSize * 0.4;
+      };
+
+      // Title
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(20);
+      doc.setTextColor(33, 33, 33);
+      doc.text("UQE Blind Spot Analysis Report", margin, yPos);
+      yPos += 12;
+
+      // Date and summary
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(10);
+      doc.setTextColor(100, 100, 100);
+      doc.text(`Generated: ${new Date().toLocaleDateString()}`, margin, yPos);
+      yPos += 5;
+      doc.text(`Total Analyses: ${history.length}`, margin, yPos);
+      yPos += 10;
+
+      // Summary stats
+      const categories = history.filter(r => r.blind_spot_category).map(r => r.blind_spot_category);
+      const categoryCount: Record<string, number> = {};
+      categories.forEach(cat => {
+        if (cat) categoryCount[cat] = (categoryCount[cat] || 0) + 1;
+      });
+      
+      const avgCriticality = history
+        .filter(r => r.criticality_score)
+        .reduce((sum, r) => sum + (r.criticality_score || 0), 0) / 
+        (history.filter(r => r.criticality_score).length || 1);
+
+      doc.setFillColor(245, 245, 250);
+      doc.roundedRect(margin, yPos, contentWidth, 25, 3, 3, "F");
+      yPos += 8;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(9);
+      doc.setTextColor(60, 60, 60);
+      doc.text("SUMMARY", margin + 5, yPos);
+      yPos += 6;
+      doc.setFont("helvetica", "normal");
+      doc.text(`Average Criticality: ${Math.round(avgCriticality)}%`, margin + 5, yPos);
+      doc.text(`Most Common Category: ${Object.entries(categoryCount).sort((a, b) => b[1] - a[1])[0]?.[0] || "N/A"}`, margin + 80, yPos);
+      yPos += 20;
+
+      // Divider
+      doc.setDrawColor(220, 220, 220);
+      doc.line(margin, yPos, pageWidth - margin, yPos);
+      yPos += 10;
+
+      // Each analysis
+      history.forEach((record, index) => {
+        checkPageBreak(60);
+
+        // Header
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(12);
+        doc.setTextColor(33, 33, 33);
+        doc.text(`${index + 1}. ${record.domain.charAt(0).toUpperCase() + record.domain.slice(1)} Analysis`, margin, yPos);
+        yPos += 6;
+
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(9);
+        doc.setTextColor(100, 100, 100);
+        doc.text(`Date: ${new Date(record.created_at).toLocaleDateString()}`, margin, yPos);
+        if (record.criticality_score) {
+          doc.text(`Criticality: ${record.criticality_score}%`, margin + 50, yPos);
+        }
+        if (record.blind_spot_category) {
+          doc.text(`Category: ${record.blind_spot_category}`, margin + 100, yPos);
+        }
+        yPos += 8;
+
+        // Scenario
+        if (record.scenario) {
+          checkPageBreak(15);
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(9);
+          doc.setTextColor(60, 60, 60);
+          doc.text("Scenario:", margin, yPos);
+          yPos += 4;
+          doc.setFont("helvetica", "normal");
+          doc.setTextColor(80, 80, 80);
+          yPos += addWrappedText(record.scenario, margin, yPos, contentWidth, 9);
+          yPos += 4;
+        }
+
+        // Blind Spot Question
+        checkPageBreak(15);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(9);
+        doc.setTextColor(139, 92, 246);
+        doc.text("Blind Spot Question:", margin, yPos);
+        yPos += 4;
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(60, 60, 60);
+        yPos += addWrappedText(record.question, margin, yPos, contentWidth, 9);
+        yPos += 4;
+
+        // Why It Matters
+        if (record.why_it_matters) {
+          checkPageBreak(15);
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(9);
+          doc.setTextColor(60, 60, 60);
+          doc.text("Why It Matters:", margin, yPos);
+          yPos += 4;
+          doc.setFont("helvetica", "normal");
+          doc.setTextColor(80, 80, 80);
+          yPos += addWrappedText(record.why_it_matters, margin, yPos, contentWidth, 9);
+          yPos += 4;
+        }
+
+        // Risk If Ignored
+        if (record.risk_if_ignored) {
+          checkPageBreak(15);
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(9);
+          doc.setTextColor(239, 68, 68);
+          doc.text("Risk If Ignored:", margin, yPos);
+          yPos += 4;
+          doc.setFont("helvetica", "normal");
+          doc.setTextColor(80, 80, 80);
+          yPos += addWrappedText(record.risk_if_ignored, margin, yPos, contentWidth, 9);
+          yPos += 4;
+        }
+
+        // Reframed Thinking
+        if (record.reframed_thinking) {
+          checkPageBreak(15);
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(9);
+          doc.setTextColor(34, 197, 94);
+          doc.text("Reframed Thinking:", margin, yPos);
+          yPos += 4;
+          doc.setFont("helvetica", "normal");
+          doc.setTextColor(80, 80, 80);
+          yPos += addWrappedText(record.reframed_thinking, margin, yPos, contentWidth, 9);
+          yPos += 4;
+        }
+
+        // Reflection
+        if (record.reflection_text) {
+          checkPageBreak(15);
+          doc.setFont("helvetica", "italic");
+          doc.setFontSize(9);
+          doc.setTextColor(100, 100, 100);
+          doc.text("Personal Reflection:", margin, yPos);
+          yPos += 4;
+          yPos += addWrappedText(record.reflection_text, margin, yPos, contentWidth, 9);
+          yPos += 4;
+        }
+
+        // Divider between analyses
+        yPos += 5;
+        doc.setDrawColor(230, 230, 230);
+        doc.line(margin, yPos, pageWidth - margin, yPos);
+        yPos += 10;
+      });
+
+      // Footer
+      checkPageBreak(20);
+      doc.setFont("helvetica", "italic");
+      doc.setFontSize(8);
+      doc.setTextColor(150, 150, 150);
+      doc.text("Report generated by UQE Blind Spot Detection System", margin, doc.internal.pageSize.getHeight() - 15);
+
+      doc.save("uqe-analysis-report.pdf");
+      toast({ title: "PDF exported successfully" });
+    } catch (error) {
+      console.error("PDF export error:", error);
+      toast({ variant: "destructive", title: "Failed to export PDF" });
+    }
+
     setExporting(false);
   };
 
@@ -221,6 +426,23 @@ export const ExportReport = ({ history, onClose }: ExportReportProps) => {
             <div className="text-left">
               <p className="font-medium text-foreground">Export as Markdown</p>
               <p className="text-sm text-muted-foreground">Formatted document report</p>
+            </div>
+            <Download className="w-4 h-4 text-muted-foreground ml-auto" />
+          </motion.button>
+
+          <motion.button
+            onClick={exportAsPDF}
+            disabled={exporting}
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            className="w-full flex items-center gap-4 p-4 bg-secondary/30 hover:bg-secondary/50 rounded-xl transition-colors disabled:opacity-50"
+          >
+            <div className="p-3 bg-red-500/10 rounded-lg">
+              <FileType className="w-5 h-5 text-red-500" />
+            </div>
+            <div className="text-left">
+              <p className="font-medium text-foreground">Export as PDF</p>
+              <p className="text-sm text-muted-foreground">Professional formatted report</p>
             </div>
             <Download className="w-4 h-4 text-muted-foreground ml-auto" />
           </motion.button>
