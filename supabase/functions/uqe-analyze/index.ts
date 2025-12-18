@@ -338,6 +338,44 @@ Be concise and direct.` },
     ]);
     console.log("[UQE] Point of no return generated");
 
+    // Step 8: Generate Second-Order Question (Thinking Ladder)
+    console.log("[UQE] Step 8: Generating second-order question...");
+    const secondOrderResponse = await callAI([
+      { role: "system", content: SYSTEM_PROMPT },
+      { role: "user", content: `You are building a "thinking ladder" - helping the user see what comes AFTER addressing the first blind spot.
+
+If the first unanswered question is answered, what NEW question becomes the most relevant next? This creates forward momentum in reasoning.
+
+Original scenario:
+${input}
+
+First Unanswered Question: ${question}
+Key Assumption Being Challenged: ${assumptions[keyAssumptionIndex]}
+Reframed Thinking: ${reframedThinking}
+
+Return a JSON object with:
+- "secondOrderQuestion": The next critical question that emerges once the first is addressed (clear, specific, builds on the first)
+- "secondOrderContext": A brief explanation of why this question becomes relevant after the first is answered (1-2 sentences)
+
+Return ONLY valid JSON.` },
+    ]);
+
+    let secondOrderQuestion = "";
+    let secondOrderContext = "";
+    
+    try {
+      const jsonMatch = secondOrderResponse.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[0]);
+        secondOrderQuestion = parsed.secondOrderQuestion || "";
+        secondOrderContext = parsed.secondOrderContext || "";
+      }
+    } catch {
+      console.log("[UQE] Could not parse second-order response, using raw");
+      secondOrderQuestion = secondOrderResponse.trim();
+    }
+    console.log("[UQE] Second-order question generated");
+
     const result = {
       assumptions: assumptionsWithConfidence,
       question: question.replace(/^["']|["']$/g, '').trim(),
@@ -346,6 +384,8 @@ Be concise and direct.` },
       riskIfIgnored: riskIfIgnored.trim(),
       reframedThinking: reframedThinking.trim(),
       pointOfNoReturn: pointOfNoReturn.trim(),
+      secondOrderQuestion: secondOrderQuestion.replace(/^["']|["']$/g, '').trim(),
+      secondOrderContext: secondOrderContext.trim(),
       criticalityScore,
     };
 
