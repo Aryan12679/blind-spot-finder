@@ -14,6 +14,36 @@ export type Database = {
   }
   public: {
     Tables: {
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          email: string | null
+          full_name: string | null
+          id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          email?: string | null
+          full_name?: string | null
+          id?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          email?: string | null
+          full_name?: string | null
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       uqe_analysis_history: {
         Row: {
           assumptions: Json | null
@@ -33,6 +63,7 @@ export type Database = {
           scenario: string
           second_order_question: string | null
           session_id: string
+          user_id: string | null
           why_it_matters: string | null
         }
         Insert: {
@@ -53,6 +84,7 @@ export type Database = {
           scenario: string
           second_order_question?: string | null
           session_id: string
+          user_id?: string | null
           why_it_matters?: string | null
         }
         Update: {
@@ -73,6 +105,7 @@ export type Database = {
           scenario?: string
           second_order_question?: string | null
           session_id?: string
+          user_id?: string | null
           why_it_matters?: string | null
         }
         Relationships: []

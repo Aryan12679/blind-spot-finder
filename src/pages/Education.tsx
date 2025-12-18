@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Send, AlertCircle, Share2, History, Brain, GitCompare, Layers } from "lucide-react";
+import { ArrowLeft, Send, AlertCircle, Share2, History, Brain, GitCompare, Layers, LayoutDashboard, UserX, Scale, Users, LogOut } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { ThinkingAnimation } from "@/components/ThinkingAnimation";
 import { RevelationCards } from "@/components/RevelationCards";
@@ -9,13 +9,17 @@ import { Timeline } from "@/components/Timeline";
 import { PatternRecognition } from "@/components/PatternRecognition";
 import { ComparativeAnalysis } from "@/components/ComparativeAnalysis";
 import { CategoryView } from "@/components/CategoryView";
+import { Dashboard } from "@/components/Dashboard";
+import { DomainFeatureModal, FeatureType } from "@/components/DomainFeatures";
 import { useUQEAnalysis } from "@/hooks/useUQEAnalysis";
 import { useAnalysisHistory } from "@/hooks/useAnalysisHistory";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/contexts/AuthContext";
 
 const Education = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { signOut } = useAuth();
   const [input, setInput] = useState("");
   const [isPulsing, setIsPulsing] = useState(true);
   const [showInsightCard, setShowInsightCard] = useState(false);
@@ -23,6 +27,8 @@ const Education = () => {
   const [showPatterns, setShowPatterns] = useState(false);
   const [showCompare, setShowCompare] = useState(false);
   const [showCategories, setShowCategories] = useState(false);
+  const [showDashboard, setShowDashboard] = useState(false);
+  const [activeFeature, setActiveFeature] = useState<FeatureType | null>(null);
   const { stage, assumptions, result, error, analyze, reset } = useUQEAnalysis();
   const { history, loading: historyLoading, saveAnalysis, saveReflection } = useAnalysisHistory();
 
@@ -57,6 +63,11 @@ const Education = () => {
     setIsPulsing(true);
   };
 
+  const handleSignOut = async () => {
+    await signOut();
+    navigate("/");
+  };
+
   const showThinking = ["extracting", "compressing", "silence"].includes(stage);
   const showRevelation = ["question", "matters", "risk", "reframe", "secondOrder", "expert", "complete"].includes(stage);
 
@@ -72,14 +83,24 @@ const Education = () => {
             <ArrowLeft className="w-4 h-4" />
             <span className="text-sm">Back</span>
           </button>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
+            {/* Dashboard */}
+            <button
+              onClick={() => setShowDashboard(true)}
+              className="text-muted-foreground hover:text-foreground transition-colors"
+              title="Dashboard"
+            >
+              <LayoutDashboard className="w-4 h-4" />
+            </button>
+            {/* History */}
             <button
               onClick={() => setShowTimeline(true)}
-              className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors"
-              title="View history"
+              className="text-muted-foreground hover:text-foreground transition-colors"
+              title="History"
             >
               <History className="w-4 h-4" />
             </button>
+            {/* Pattern/Compare/Categories */}
             <button onClick={() => setShowPatterns(true)} className="text-muted-foreground hover:text-foreground transition-colors" title="Patterns">
               <Brain className="w-4 h-4" />
             </button>
@@ -89,10 +110,41 @@ const Education = () => {
             <button onClick={() => setShowCategories(true)} className="text-muted-foreground hover:text-foreground transition-colors" title="Categories">
               <Layers className="w-4 h-4" />
             </button>
+            {/* Domain-specific features */}
+            <div className="w-px h-4 bg-border/50" />
+            <button
+              onClick={() => setActiveFeature("academic-identity-collapse")}
+              className="text-muted-foreground hover:text-accent transition-colors"
+              title="Academic Identity Collapse"
+            >
+              <UserX className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => setActiveFeature("effort-outcome-mismatch")}
+              className="text-muted-foreground hover:text-accent transition-colors"
+              title="Effort-Outcome Mismatch"
+            >
+              <Scale className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => setActiveFeature("peer-comparison-toxicity")}
+              className="text-muted-foreground hover:text-accent transition-colors"
+              title="Peer Comparison Toxicity"
+            >
+              <Users className="w-4 h-4" />
+            </button>
+            <div className="w-px h-4 bg-border/50" />
             <div className="flex items-center gap-3">
               <div className="w-2 h-2 rounded-full bg-accent animate-pulse" />
               <span className="text-sm text-muted-foreground">Education</span>
             </div>
+            <button
+              onClick={handleSignOut}
+              className="text-muted-foreground hover:text-foreground transition-colors ml-2"
+              title="Sign out"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
           </div>
         </div>
       </header>
@@ -239,6 +291,8 @@ const Education = () => {
         {showPatterns && <PatternRecognition history={history} onClose={() => setShowPatterns(false)} />}
         {showCompare && <ComparativeAnalysis history={history} onClose={() => setShowCompare(false)} />}
         {showCategories && <CategoryView history={history} onClose={() => setShowCategories(false)} />}
+        {showDashboard && <Dashboard history={history} onClose={() => setShowDashboard(false)} />}
+        {activeFeature && <DomainFeatureModal feature={activeFeature} onClose={() => setActiveFeature(null)} />}
       </AnimatePresence>
     </div>
   );
