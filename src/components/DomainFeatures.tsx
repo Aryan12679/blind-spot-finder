@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Loader2 } from "lucide-react";
+import { X, Loader2, Info, ChevronRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 export type FeatureType = 
@@ -96,11 +96,49 @@ interface AnalysisResult {
   urgentAction?: string;
 }
 
+interface FeatureSpecs {
+  featureName: string;
+  domain: string;
+  purpose: string;
+  methodology: string[];
+  inputRequirements: string[];
+  outputMetrics: string[];
+  useCases: string[];
+  limitations: string[];
+  confidenceFactors: string[];
+}
+
 export const DomainFeatureModal = ({ feature, onClose }: DomainFeatureModalProps) => {
   const config = featureConfigs[feature];
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<AnalysisResult | null>(null);
+  const [specs, setSpecs] = useState<FeatureSpecs | null>(null);
+  const [loadingSpecs, setLoadingSpecs] = useState(true);
+  const [showSpecs, setShowSpecs] = useState(true);
+
+  useEffect(() => {
+    const fetchSpecs = async () => {
+      setLoadingSpecs(true);
+      try {
+        const { data, error } = await supabase.functions.invoke("analyze-patterns", {
+          body: {
+            type: "feature-specs",
+            feature: config.prompt,
+          },
+        });
+
+        if (error) throw error;
+        setSpecs(data as FeatureSpecs);
+      } catch (e) {
+        console.error("Failed to fetch specs:", e);
+      } finally {
+        setLoadingSpecs(false);
+      }
+    };
+
+    fetchSpecs();
+  }, [config.prompt]);
 
   const handleAnalyze = async () => {
     if (!input.trim()) return;
@@ -151,6 +189,126 @@ export const DomainFeatureModal = ({ feature, onClose }: DomainFeatureModalProps
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        {/* AI Specifications Section */}
+        {!result && (
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="mb-6"
+          >
+            <button
+              onClick={() => setShowSpecs(!showSpecs)}
+              className="w-full flex items-center justify-between p-3 bg-primary/5 rounded-xl border border-primary/20 hover:bg-primary/10 transition-colors"
+            >
+              <div className="flex items-center gap-2">
+                <Info className="w-4 h-4 text-primary" />
+                <span className="text-sm font-medium text-foreground">AI Feature Specifications</span>
+              </div>
+              <ChevronRight className={`w-4 h-4 text-muted-foreground transition-transform ${showSpecs ? 'rotate-90' : ''}`} />
+            </button>
+
+            <AnimatePresence>
+              {showSpecs && (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: "auto", opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  className="overflow-hidden"
+                >
+                  {loadingSpecs ? (
+                    <div className="flex items-center justify-center py-8">
+                      <Loader2 className="w-5 h-5 animate-spin text-primary" />
+                      <span className="ml-2 text-sm text-muted-foreground">Loading specifications...</span>
+                    </div>
+                  ) : specs ? (
+                    <div className="mt-3 space-y-4 p-4 bg-secondary/20 rounded-xl border border-border/30">
+                      {/* Purpose */}
+                      <div>
+                        <h4 className="text-xs font-semibold text-primary uppercase tracking-wider mb-1">Purpose</h4>
+                        <p className="text-sm text-foreground">{specs.purpose}</p>
+                      </div>
+
+                      {/* Methodology */}
+                      <div>
+                        <h4 className="text-xs font-semibold text-primary uppercase tracking-wider mb-2">Methodology</h4>
+                        <div className="flex flex-wrap gap-2">
+                          {specs.methodology.map((method, i) => (
+                            <span key={i} className="px-2 py-1 text-xs bg-primary/10 text-primary rounded-md">
+                              {method}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Input Requirements */}
+                      <div>
+                        <h4 className="text-xs font-semibold text-amber-500 uppercase tracking-wider mb-2">Required Inputs</h4>
+                        <ul className="space-y-1">
+                          {specs.inputRequirements.map((req, i) => (
+                            <li key={i} className="text-sm text-muted-foreground flex items-start gap-2">
+                              <span className="text-amber-500 mt-0.5">•</span>
+                              {req}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      {/* Output Metrics */}
+                      <div>
+                        <h4 className="text-xs font-semibold text-emerald-500 uppercase tracking-wider mb-2">Output Metrics</h4>
+                        <div className="flex flex-wrap gap-2">
+                          {specs.outputMetrics.map((metric, i) => (
+                            <span key={i} className="px-2 py-1 text-xs bg-emerald-500/10 text-emerald-500 rounded-md">
+                              {metric}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Use Cases */}
+                      <div>
+                        <h4 className="text-xs font-semibold text-blue-500 uppercase tracking-wider mb-2">Use Cases</h4>
+                        <ul className="space-y-1">
+                          {specs.useCases.map((useCase, i) => (
+                            <li key={i} className="text-sm text-muted-foreground flex items-start gap-2">
+                              <span className="text-blue-500 mt-0.5">→</span>
+                              {useCase}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      {/* Limitations & Confidence */}
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <h4 className="text-xs font-semibold text-destructive uppercase tracking-wider mb-2">Limitations</h4>
+                          <ul className="space-y-1">
+                            {specs.limitations.map((limit, i) => (
+                              <li key={i} className="text-xs text-muted-foreground">⚠️ {limit}</li>
+                            ))}
+                          </ul>
+                        </div>
+                        <div>
+                          <h4 className="text-xs font-semibold text-emerald-500 uppercase tracking-wider mb-2">Confidence Factors</h4>
+                          <ul className="space-y-1">
+                            {specs.confidenceFactors.map((factor, i) => (
+                              <li key={i} className="text-xs text-muted-foreground">✓ {factor}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="mt-3 text-sm text-muted-foreground text-center py-4">
+                      Unable to load specifications
+                    </p>
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </motion.div>
+        )}
 
         {!result ? (
           <div className="space-y-4">
