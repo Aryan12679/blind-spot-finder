@@ -74,6 +74,9 @@ serve(async (req) => {
       case "domain-feature":
         return handleDomainFeature(feature, input);
       
+      case "feature-specs":
+        return handleFeatureSpecs(feature);
+      
       default:
         return new Response(
           JSON.stringify({ error: "Invalid analysis type" }),
@@ -322,6 +325,121 @@ Be specific and actionable.`
       findings: ["Unable to fully analyze the provided input"],
       recommendations: ["Please provide more detailed information for accurate analysis"],
       urgentAction: null,
+    };
+  }
+
+  return new Response(JSON.stringify(result), {
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+async function handleFeatureSpecs(feature: string) {
+  if (!feature) {
+    return new Response(
+      JSON.stringify({ error: "Feature required" }),
+      { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  }
+
+  console.log("[Feature Specs] Getting specifications for:", feature);
+
+  const featureDetails: Record<string, { name: string; domain: string; context: string }> = {
+    // Healthcare
+    health_behavior_drift: {
+      name: "Health Behavior Drift Engine",
+      domain: "Healthcare",
+      context: "patient behavioral pattern analysis for early health decline detection"
+    },
+    treatment_adherence: {
+      name: "Treatment Adherence Predictor",
+      domain: "Healthcare",
+      context: "predicting patient compliance with treatment plans"
+    },
+    medical_financial_trauma: {
+      name: "Medical Financial Trauma Detector",
+      domain: "Healthcare",
+      context: "identifying healthcare avoidance due to financial stress"
+    },
+    // Education
+    academic_identity_collapse: {
+      name: "Academic Identity Collapse Predictor",
+      domain: "Education",
+      context: "detecting early signs of student dropout through identity shifts"
+    },
+    effort_outcome_mismatch: {
+      name: "Effort-Outcome Mismatch Engine",
+      domain: "Education",
+      context: "identifying ineffective learning patterns leading to burnout"
+    },
+    peer_comparison_toxicity: {
+      name: "Peer Comparison Toxicity Detector",
+      domain: "Education",
+      context: "detecting harmful peer comparison behaviors in academic settings"
+    },
+    // Agriculture
+    farmer_distress: {
+      name: "Farmer Intent & Distress Engine",
+      domain: "Agriculture",
+      context: "detecting psychological distress signals in farmer communications"
+    },
+    policy_confusion: {
+      name: "Policy Confusion Detector",
+      domain: "Agriculture",
+      context: "identifying mismatches between farmer profiles and government schemes"
+    },
+    market_manipulation: {
+      name: "Market Manipulation Signal Detector",
+      domain: "Agriculture",
+      context: "detecting psychological price manipulation in agricultural markets"
+    },
+  };
+
+  const details = featureDetails[feature] || { 
+    name: "Unknown Feature", 
+    domain: "General", 
+    context: "analyzing patterns and risks" 
+  };
+
+  const response = await callAI([
+    { 
+      role: "system", 
+      content: `You are an expert analyst specializing in ${details.domain} domain analysis. Generate comprehensive specifications for an analytical tool.` 
+    },
+    { 
+      role: "user", 
+      content: `Generate detailed specifications for the "${details.name}" feature used for ${details.context}.
+
+Return JSON with:
+- "purpose": string (2-3 sentences explaining what this tool does and why it's important)
+- "methodology": string[] (3-4 key analytical methods used)
+- "inputRequirements": string[] (4-5 specific types of data needed for analysis)
+- "outputMetrics": string[] (3-4 key metrics or indicators produced)
+- "useCases": string[] (3 specific real-world scenarios where this would be used)
+- "limitations": string[] (2-3 important limitations or caveats)
+- "confidenceFactors": string[] (2-3 factors that improve analysis accuracy)
+
+Be specific, practical, and domain-appropriate. Return ONLY valid JSON.` 
+    },
+  ]);
+
+  let result;
+  try {
+    const jsonMatch = response.match(/\{[\s\S]*\}/);
+    result = jsonMatch ? JSON.parse(jsonMatch[0]) : null;
+    if (!result) throw new Error("No JSON");
+    result.featureName = details.name;
+    result.domain = details.domain;
+  } catch {
+    result = {
+      featureName: details.name,
+      domain: details.domain,
+      purpose: "This analytical tool helps identify patterns and risks in the data provided.",
+      methodology: ["Pattern recognition", "Risk assessment", "Trend analysis"],
+      inputRequirements: ["Relevant data points", "Historical records", "Context information"],
+      outputMetrics: ["Risk level", "Key findings", "Recommendations"],
+      useCases: ["Early warning detection", "Decision support", "Risk mitigation"],
+      limitations: ["Requires sufficient data", "Context-dependent accuracy"],
+      confidenceFactors: ["Data completeness", "Historical patterns availability"],
     };
   }
 
