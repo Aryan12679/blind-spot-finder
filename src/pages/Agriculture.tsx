@@ -18,7 +18,7 @@ const Agriculture = () => {
   const [showInsightCard, setShowInsightCard] = useState(false);
   const [showTimeline, setShowTimeline] = useState(false);
   const { stage, assumptions, result, error, analyze, reset } = useUQEAnalysis();
-  const { history, loading: historyLoading, saveAnalysis } = useAnalysisHistory();
+  const { history, loading: historyLoading, saveAnalysis, saveReflection } = useAnalysisHistory();
 
   useEffect(() => {
     setIsPulsing(input.length === 0);
@@ -52,7 +52,7 @@ const Agriculture = () => {
   };
 
   const showThinking = ["extracting", "compressing", "silence"].includes(stage);
-  const showRevelation = ["question", "matters", "risk", "reframe", "secondOrder", "complete"].includes(stage);
+  const showRevelation = ["question", "matters", "risk", "reframe", "secondOrder", "expert", "complete"].includes(stage);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -171,7 +171,7 @@ const Agriculture = () => {
                 >
                   <RevelationCards
                     data={result}
-                    stage={stage as "question" | "matters" | "risk" | "reframe" | "secondOrder" | "complete"}
+                    stage={stage as "question" | "matters" | "risk" | "reframe" | "secondOrder" | "expert" | "complete"}
                   />
 
                   {stage === "complete" && (
@@ -224,6 +224,7 @@ const Agriculture = () => {
             history={history}
             loading={historyLoading}
             onClose={() => setShowTimeline(false)}
+            onSaveReflection={saveReflection}
           />
         )}
       </AnimatePresence>

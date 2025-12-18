@@ -1,16 +1,20 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Calendar, AlertCircle, ChevronDown, ChevronUp, History } from "lucide-react";
+import { X, Calendar, AlertCircle, ChevronDown, ChevronUp, History, MessageSquare, Check, GraduationCap } from "lucide-react";
 import type { AnalysisRecord } from "@/hooks/useAnalysisHistory";
 
 interface TimelineProps {
   history: AnalysisRecord[];
   loading: boolean;
   onClose: () => void;
+  onSaveReflection?: (recordId: string, text: string) => Promise<boolean>;
 }
 
-export const Timeline = ({ history, loading, onClose }: TimelineProps) => {
+export const Timeline = ({ history, loading, onClose, onSaveReflection }: TimelineProps) => {
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [reflectingId, setReflectingId] = useState<string | null>(null);
+  const [reflectionText, setReflectionText] = useState("");
+  const [savingReflection, setSavingReflection] = useState(false);
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
@@ -32,6 +36,24 @@ export const Timeline = ({ history, loading, onClose }: TimelineProps) => {
     healthcare: "Healthcare",
     education: "Education",
     agriculture: "Agriculture",
+  };
+
+  const handleStartReflection = (record: AnalysisRecord) => {
+    setReflectingId(record.id);
+    setReflectionText(record.reflection_text || "");
+  };
+
+  const handleSaveReflection = async (recordId: string) => {
+    if (!onSaveReflection || !reflectionText.trim()) return;
+    
+    setSavingReflection(true);
+    const success = await onSaveReflection(recordId, reflectionText.trim());
+    setSavingReflection(false);
+    
+    if (success) {
+      setReflectingId(null);
+      setReflectionText("");
+    }
   };
 
   return (
@@ -123,6 +145,15 @@ export const Timeline = ({ history, loading, onClose }: TimelineProps) => {
                               <span className="text-xs text-muted-foreground/70">
                                 {formatDate(record.created_at)}
                               </span>
+                              {record.reflection_text && (
+                                <>
+                                  <span className="text-xs text-muted-foreground/50">•</span>
+                                  <span className="text-xs text-accent flex items-center gap-1">
+                                    <MessageSquare className="w-3 h-3" />
+                                    Reflected
+                                  </span>
+                                </>
+                              )}
                             </div>
                             <div className="flex items-start gap-2">
                               <AlertCircle className="w-4 h-4 text-primary mt-0.5 shrink-0" />
@@ -169,6 +200,17 @@ export const Timeline = ({ history, loading, onClose }: TimelineProps) => {
                                   </p>
                                 </div>
                               )}
+                              {record.expert_contrast && (
+                                <div>
+                                  <p className="text-xs uppercase tracking-wider text-muted-foreground/70 mb-1 flex items-center gap-1">
+                                    <GraduationCap className="w-3 h-3" />
+                                    Expert Contrast
+                                  </p>
+                                  <p className="text-sm text-muted-foreground">
+                                    {record.expert_contrast}
+                                  </p>
+                                </div>
+                              )}
                               {record.second_order_question && (
                                 <div>
                                   <p className="text-xs uppercase tracking-wider text-primary/70 mb-1">
@@ -196,6 +238,80 @@ export const Timeline = ({ history, loading, onClose }: TimelineProps) => {
                                   </div>
                                 </div>
                               )}
+
+                              {/* What Changed? Reflection Section */}
+                              <div className="pt-4 border-t border-border/30">
+                                {reflectingId === record.id ? (
+                                  <div className="space-y-3">
+                                    <p className="text-xs uppercase tracking-wider text-accent/70">
+                                      What Changed?
+                                    </p>
+                                    <p className="text-xs text-muted-foreground">
+                                      Did this question change your decision or thinking? Reflect on what shifted.
+                                    </p>
+                                    <textarea
+                                      value={reflectionText}
+                                      onChange={(e) => setReflectionText(e.target.value)}
+                                      placeholder="I realized that..."
+                                      className="w-full p-3 bg-background/50 border border-border rounded-lg text-sm text-foreground placeholder:text-muted-foreground/50 resize-none focus:outline-none focus:ring-1 focus:ring-accent"
+                                      rows={3}
+                                      autoFocus
+                                    />
+                                    <div className="flex gap-2">
+                                      <button
+                                        onClick={() => handleSaveReflection(record.id)}
+                                        disabled={!reflectionText.trim() || savingReflection}
+                                        className="flex items-center gap-1 px-3 py-1.5 bg-accent text-accent-foreground rounded-lg text-xs font-medium hover:bg-accent/90 transition-colors disabled:opacity-50"
+                                      >
+                                        {savingReflection ? (
+                                          <div className="w-3 h-3 border border-current border-t-transparent rounded-full animate-spin" />
+                                        ) : (
+                                          <Check className="w-3 h-3" />
+                                        )}
+                                        Save Reflection
+                                      </button>
+                                      <button
+                                        onClick={() => {
+                                          setReflectingId(null);
+                                          setReflectionText("");
+                                        }}
+                                        className="px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                                      >
+                                        Cancel
+                                      </button>
+                                    </div>
+                                  </div>
+                                ) : record.reflection_text ? (
+                                  <div className="space-y-2">
+                                    <div className="flex items-center justify-between">
+                                      <p className="text-xs uppercase tracking-wider text-accent/70 flex items-center gap-1">
+                                        <MessageSquare className="w-3 h-3" />
+                                        Your Reflection
+                                      </p>
+                                      <span className="text-xs text-muted-foreground/50">
+                                        {record.reflected_at && formatDate(record.reflected_at)}
+                                      </span>
+                                    </div>
+                                    <p className="text-sm text-foreground italic border-l-2 border-accent/30 pl-3">
+                                      {record.reflection_text}
+                                    </p>
+                                    <button
+                                      onClick={() => handleStartReflection(record)}
+                                      className="text-xs text-muted-foreground hover:text-accent transition-colors"
+                                    >
+                                      Update reflection
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <button
+                                    onClick={() => handleStartReflection(record)}
+                                    className="flex items-center gap-2 text-xs text-muted-foreground hover:text-accent transition-colors group"
+                                  >
+                                    <MessageSquare className="w-4 h-4 group-hover:text-accent" />
+                                    <span>Add reflection: What changed?</span>
+                                  </button>
+                                )}
+                              </div>
                             </div>
                           </motion.div>
                         )}

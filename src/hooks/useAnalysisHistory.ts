@@ -14,7 +14,10 @@ export interface AnalysisRecord {
   risk_if_ignored: string | null;
   reframed_thinking: string | null;
   point_of_no_return: string | null;
+  expert_contrast: string | null;
   criticality_score: number | null;
+  reflection_text: string | null;
+  reflected_at: string | null;
   created_at: string;
 }
 
@@ -62,6 +65,7 @@ export function useAnalysisHistory() {
         risk_if_ignored: result.riskIfIgnored,
         reframed_thinking: result.reframedThinking,
         point_of_no_return: result.pointOfNoReturn,
+        expert_contrast: result.expertContrast,
         criticality_score: result.criticalityScore,
         assumptions: JSON.parse(JSON.stringify(result.assumptions)) as Json,
         key_assumption_index: result.keyAssumptionIndex,
@@ -74,6 +78,27 @@ export function useAnalysisHistory() {
     }
   }, [fetchHistory]);
 
+  const saveReflection = useCallback(async (
+    recordId: string,
+    reflectionText: string
+  ) => {
+    const { error } = await supabase
+      .from("uqe_analysis_history")
+      .update({
+        reflection_text: reflectionText,
+        reflected_at: new Date().toISOString(),
+      })
+      .eq("id", recordId);
+
+    if (error) {
+      console.error("Error saving reflection:", error);
+      return false;
+    }
+    
+    fetchHistory();
+    return true;
+  }, [fetchHistory]);
+
   useEffect(() => {
     fetchHistory();
   }, [fetchHistory]);
@@ -82,6 +107,7 @@ export function useAnalysisHistory() {
     history,
     loading,
     saveAnalysis,
+    saveReflection,
     refreshHistory: fetchHistory,
   };
 }
